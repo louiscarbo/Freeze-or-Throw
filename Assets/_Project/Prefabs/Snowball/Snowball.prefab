@@ -186,7 +186,7 @@ MonoBehaviour:
   minSize: 0.7
   maxSize: 1.28
   snowCollectRate: 25
-  snowToSizeRatio: 0.00218
+  snowToSizeRatio: 0.0016
   grabRange: 2.2
   holdDistancePadding: 0.75
   followSmoothSpeed: 25
