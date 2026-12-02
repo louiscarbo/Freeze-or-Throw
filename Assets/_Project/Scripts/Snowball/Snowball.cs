@@ -14,6 +14,7 @@ public class Snowball : NetworkBehaviour
     [Header("Follow Settings")]
     [SerializeField] private float holdDistancePadding = 0.75f; // Extra spacing between player and snowball surface
     [SerializeField] private float followSmoothSpeed = 25f;
+    [SerializeField] private LayerMask groundLayers;
 
     [Header("Debug Visualization")]
     [SerializeField] private bool showSnowCheckGizmo = true;
@@ -33,6 +34,7 @@ public class Snowball : NetworkBehaviour
     public float Size => networkSize.Value;
     public bool IsFull => networkSize.Value >= maxSize;
     public bool IsHeld => _holder != null;
+    public float HoldDistancePadding => holdDistancePadding;
 
     private void Awake()
     {
@@ -166,25 +168,35 @@ public class Snowball : NetworkBehaviour
     // --- HELPER FUNCTIONS ---
     private float GetGroundY(Vector3 xzPos, float radius)
     {
+        float startY = Mathf.Max(_rb.position.y, _holder != null ? _holder.transform.position.y : _rb.position.y) + radius + 5f;
         Vector3 rayOrigin = new Vector3(xzPos.x, _rb.position.y + radius, xzPos.z);
-        RaycastHit[] hits = Physics.RaycastAll(rayOrigin, Vector3.down, radius * 2f + 3f, ~0, QueryTriggerInteraction.Ignore);
 
-        float highestGroundY = float.MinValue;
-        Collider highestCollider = null;
-        foreach (var hit in hits)
+        if (Physics.Raycast(rayOrigin, Vector3.down, out RaycastHit hit, 30f, groundLayers, QueryTriggerInteraction.Ignore))
         {
-            if (hit.collider.gameObject == gameObject) continue;
-            if (_holder != null && hit.collider.gameObject == _holder.gameObject) continue;
-
-            if (hit.point.y > highestGroundY)
-            {
-                highestGroundY = hit.point.y;
-                highestCollider = hit.collider;
-            }
+            return hit.point.y;
         }
 
-        Debug.Log("Highest ground point: " + highestGroundY + " (" + (highestCollider != null ? highestCollider.name : null) + ")");
-        return highestGroundY > float.MinValue ? highestGroundY : _rb.position.y - radius;
+        // fallback for no ground underneath (water or hole)
+        return _rb.position.y - radius;
+
+        // RaycastHit[] hits = Physics.RaycastAll(rayOrigin, Vector3.down, radius * 2f + 3f, ~0, QueryTriggerInteraction.Ignore);
+
+        // float highestGroundY = float.MinValue;
+        // Collider highestCollider = null;
+        // foreach (var hit in hits)
+        // {
+        //     if (hit.collider.gameObject == gameObject) continue;
+        //     if (_holder != null && hit.collider.gameObject == _holder.gameObject) continue;
+
+        //     if (hit.point.y > highestGroundY)
+        //     {
+        //         highestGroundY = hit.point.y;
+        //         highestCollider = hit.collider;
+        //     }
+        // }
+
+        // Debug.Log("Highest ground point: " + highestGroundY + " (" + (highestCollider != null ? highestCollider.name : null) + ")");
+        // return highestGroundY > float.MinValue ? highestGroundY : _rb.position.y - radius;
     }
 
     private void OnDrawGizmos()

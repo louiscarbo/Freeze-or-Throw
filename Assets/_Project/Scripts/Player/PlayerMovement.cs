@@ -1,5 +1,9 @@
+using System.Numerics;
 using Unity.Netcode;
 using UnityEngine;
+using Quaternion = UnityEngine.Quaternion;
+using Vector2 = UnityEngine.Vector2;
+using Vector3 = UnityEngine.Vector3;
 
 [RequireComponent(typeof(Rigidbody), typeof(Collider), typeof(PlayerInputHandler))]
 public class PlayerMovement : NetworkBehaviour
@@ -19,6 +23,9 @@ public class PlayerMovement : NetworkBehaviour
 
     [Header("Snowball Grab")]
     public float grabRange = 2.2f;
+
+    [Header("Obstacle Blocking")]
+    public LayerMask obstacleLayers;
 
     // Network-synced rolling state so the Server / Snowball.cs knows when this player is in RollingSnowball mode
     // private readonly NetworkVariable<bool> _netIsRollingSnowball = new NetworkVariable<bool>(
@@ -178,31 +185,120 @@ public class PlayerMovement : NetworkBehaviour
         // Yield movement control while swinging on a grapple pole
         if (TryGetComponent<GrappleHook>(out var grapple) && grapple.IsSwinging) return;
 
+        Vector3 moveDelta;
+        Quaternion nextRot = _rb.rotation;
+
         // tank controls (optional)
         if (IsRollingSnowball && useTankControlsWhileRolling)
         {
             Vector2 tankInput = _inputHandler.tankMoveInput;
             float turn = tankInput.x * tankTurnSpeed * Time.fixedDeltaTime;
-            Quaternion nextRot = _rb.rotation * Quaternion.Euler(0f, turn, 0f);
-            _rb.MoveRotation(nextRot);
+            nextRot = _rb.rotation * Quaternion.Euler(0f, turn, 0f);
+            moveDelta = (nextRot * Vector3.forward) * (tankInput.y * rollingMoveSpeed * Time.fixedDeltaTime);
+            //_rb.MoveRotation(nextRot);
 
-            Vector3 forwardMove = (nextRot * Vector3.forward) * (tankInput.y * rollingMoveSpeed * Time.fixedDeltaTime);
-            _rb.MovePosition(_rb.position + forwardMove);
+            // Vector3 forwardMove = (nextRot * Vector3.forward) * (tankInput.y * rollingMoveSpeed * Time.fixedDeltaTime);
+            // _rb.MovePosition(_rb.position + forwardMove);
             
-            return;
+            //return;
+        } else
+        {
+            Vector2 moveInput = IsRollingSnowball ? _inputHandler.tankMoveInput : _inputHandler.standardMoveInput;
+            Vector3 moveDir = new Vector3(moveInput.x, 0f, moveInput.y).normalized;
+            float activeSpeed = IsRollingSnowball ? rollingMoveSpeed : moveSpeed;
+
+            moveDelta = moveDir * activeSpeed * Time.fixedDeltaTime;
+            if (moveDir != Vector3.zero) {
+                Quaternion targetRot = Quaternion.LookRotation(moveDir);
+                nextRot = Quaternion.Slerp(_rb.rotation, targetRot, rotationSpeed * Time.fixedDeltaTime);
+            }
         }
 
-        // Use the exact same directional input in both modes; only change the speed
-        Vector2 moveInput = IsRollingSnowball ? _inputHandler.tankMoveInput : _inputHandler.standardMoveInput;
-        Vector3 moveDir = new Vector3(moveInput.x, 0f, moveInput.y).normalized;
-        float activeSpeed = IsRollingSnowball ? rollingMoveSpeed : moveSpeed;
-
-        _rb.MovePosition(_rb.position + moveDir * activeSpeed * Time.fixedDeltaTime);
-
-        if (moveDir != Vector3.zero)
+        // if holding snowball, prevent pushing or swinging into obstacles
+        if (_heldSnowballRef.Value.TryGet(out NetworkObject ballObj) &&
+            ballObj.TryGetComponent<Snowball>(out var heldBall))
         {
-            Quaternion targetRot = Quaternion.LookRotation(moveDir);
-            _rb.MoveRotation(Quaternion.Slerp(_rb.rotation, targetRot, rotationSpeed * Time.fixedDeltaTime));
+            FilterMovementForSnowball(heldBall, ref moveDelta, ref nextRot);
+        }
+
+        _rb.MovePosition(_rb.position + moveDelta);
+        _rb.MoveRotation(nextRot);
+
+        // _rb.MovePosition(_rb.position + moveDir * activeSpeed * Time.fixedDeltaTime);
+
+        // if (moveDir != Vector3.zero)
+        // {
+        //     Quaternion targetRot = Quaternion.LookRotation(moveDir);
+        //     _rb.MoveRotation(Quaternion.Slerp(_rb.rotation, targetRot, rotationSpeed * Time.fixedDeltaTime));
+        // }
+    }
+
+    private void FilterMovementForSnowball(Snowball heldBall, ref Vector3 moveDelta, ref Quaternion nextRot)
+    {
+        if (obstacleLayers.value == 0) return;
+
+        float radius = heldBall.Size * 0.5f;
+        float castRadius = radius * 0.95f;
+        float distanceInFront = radius + heldBall.HoldDistancePadding;
+
+        // use snowball's idea position relative to the player so client latency doesn't affect blocking
+        Vector3 idealBallPos = _rb.position + (transform.forward * distanceInFront);
+        idealBallPos.y = heldBall.transform.position.y;
+
+        const float backstep = 0.1f;
+        const float skin = 0.02f;
+
+        // 1. Block or slide linear movement if snowball hits obstacle
+        if (moveDelta.sqrMagnitude > 0.000001f)
+        {
+            Vector3 moveDir = moveDelta.normalized;
+            float moveDist = moveDelta.magnitude;
+
+            if (Physics.SphereCast(idealBallPos - moveDir * backstep, castRadius, moveDir,
+                out RaycastHit hit, moveDist + backstep + skin, obstacleLayers, QueryTriggerInteraction.Ignore))
+            {
+                Vector3 flatNormal = new Vector3(hit.normal.x, 0f, hit.normal.z).normalized;
+                if (flatNormal.sqrMagnitude > 0.001f)
+                {
+                    Vector3 slideDelta = Vector3.ProjectOnPlane(moveDelta, flatNormal);
+                    slideDelta.y = 0f;
+
+                    // second check so player can't slide into a corner
+                    if (slideDelta.sqrMagnitude > 0.00001f)
+                    {
+                        Vector3 slideDir = slideDelta.normalized;
+                        if (Physics.SphereCast(idealBallPos - slideDir * backstep, castRadius, slideDir,
+                            out _, slideDelta.magnitude + backstep + skin, obstacleLayers, QueryTriggerInteraction.Ignore))
+                        {
+                            slideDelta = Vector3.zero;
+                        }
+                    }
+
+                    moveDelta = slideDelta;
+                }
+                else
+                {
+                    moveDelta = Vector3.zero;
+                }
+            }
+        }
+
+        // 2. Prevent rolling snowball into an obstacle
+        Vector3 movedBallStart = idealBallPos + moveDelta;
+        Vector3 proposedBallPos = (_rb.position + moveDelta) + ((nextRot * Vector3.forward) * distanceInFront);
+        proposedBallPos.y = idealBallPos.y;
+
+        Vector3 rotDelta = proposedBallPos - movedBallStart;
+        rotDelta.y = 0f;
+
+        if (rotDelta.sqrMagnitude > 0.00001f)
+        {
+            Vector3 rotDir = rotDelta.normalized;
+            if (Physics.SphereCast(movedBallStart - rotDir * backstep, castRadius, rotDir,
+                out _, rotDelta.magnitude + backstep + skin, obstacleLayers, QueryTriggerInteraction.Ignore))
+            {
+                nextRot = _rb.rotation;
+            }
         }
     }
 }
