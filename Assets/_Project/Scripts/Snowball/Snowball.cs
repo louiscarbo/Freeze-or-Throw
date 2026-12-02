@@ -1,4 +1,5 @@
 using Unity.Netcode;
+using Unity.VisualScripting;
 using UnityEngine;
 
 [RequireComponent(typeof(SphereCollider), typeof(Rigidbody))]
@@ -65,6 +66,7 @@ public class Snowball : NetworkBehaviour
 
         _holder = player;
         _lastPosition = transform.position;
+
         return true;
     }
 
@@ -97,7 +99,8 @@ public class Snowball : NetworkBehaviour
         float distanceInFront = radius + holdDistancePadding;
 
         Vector3 targetPos = _holder.transform.position + (_holder.transform.forward * distanceInFront);
-        targetPos.y = radius;   // rest on the ground plane at y = 0
+        targetPos.y = GetGroundY(targetPos, radius) + radius + 0.005f;   // rest on the ground plane at y = 0
+        Debug.Log($"Ball moved to y={targetPos.y} (ground at {GetGroundY(targetPos, radius)} + radius {radius})");
 
         Vector3 nextPos = Vector3.Lerp(_rb.position, targetPos, followSmoothSpeed * Time.fixedDeltaTime);
         Vector3 frameDisplacement = nextPos - _lastPosition;
@@ -158,6 +161,30 @@ public class Snowball : NetworkBehaviour
     private void UpdateVisualScale(float currentSize)
     {
         transform.localScale = Vector3.one * currentSize;
+    }
+
+    // --- HELPER FUNCTIONS ---
+    private float GetGroundY(Vector3 xzPos, float radius)
+    {
+        Vector3 rayOrigin = new Vector3(xzPos.x, _rb.position.y + radius, xzPos.z);
+        RaycastHit[] hits = Physics.RaycastAll(rayOrigin, Vector3.down, radius * 2f + 3f, ~0, QueryTriggerInteraction.Ignore);
+
+        float highestGroundY = float.MinValue;
+        Collider highestCollider = null;
+        foreach (var hit in hits)
+        {
+            if (hit.collider.gameObject == gameObject) continue;
+            if (_holder != null && hit.collider.gameObject == _holder.gameObject) continue;
+
+            if (hit.point.y > highestGroundY)
+            {
+                highestGroundY = hit.point.y;
+                highestCollider = hit.collider;
+            }
+        }
+
+        Debug.Log("Highest ground point: " + highestGroundY + " (" + (highestCollider != null ? highestCollider.name : null) + ")");
+        return highestGroundY > float.MinValue ? highestGroundY : _rb.position.y - radius;
     }
 
     private void OnDrawGizmos()
