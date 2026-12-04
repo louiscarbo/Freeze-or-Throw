@@ -192,7 +192,7 @@ MonoBehaviour:
   grabRange: 2.2
   obstacleLayers:
     serializedVersion: 2
-    m_Bits: 256
+    m_Bits: 320
 --- !u!1001 &4716614492745609615
 PrefabInstance:
   m_ObjectHideFlags: 0

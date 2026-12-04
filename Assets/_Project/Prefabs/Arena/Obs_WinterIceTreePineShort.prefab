@@ -12,6 +12,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: WinterIceTreePineShort
       objectReference: {fileID: 0}
+    - target: {fileID: 100000, guid: 0f5f08b83d08ca74d9aa1c7d50e1e383, type: 3}
+      propertyPath: m_Layer
+      value: 8
+      objectReference: {fileID: 0}
     - target: {fileID: 400000, guid: 0f5f08b83d08ca74d9aa1c7d50e1e383, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0

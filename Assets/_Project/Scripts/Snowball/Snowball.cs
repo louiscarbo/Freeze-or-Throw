@@ -102,7 +102,7 @@ public class Snowball : NetworkBehaviour
 
         Vector3 targetPos = _holder.transform.position + (_holder.transform.forward * distanceInFront);
         targetPos.y = GetGroundY(targetPos, radius) + radius + 0.005f;   // rest on the ground plane at y = 0
-        Debug.Log($"Ball moved to y={targetPos.y} (ground at {GetGroundY(targetPos, radius)} + radius {radius})");
+        //Debug.Log($"Ball moved to y={targetPos.y} (ground at {GetGroundY(targetPos, radius)} + radius {radius})");
 
         Vector3 nextPos = Vector3.Lerp(_rb.position, targetPos, followSmoothSpeed * Time.fixedDeltaTime);
         Vector3 frameDisplacement = nextPos - _lastPosition;
