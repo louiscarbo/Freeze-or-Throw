@@ -16,6 +16,9 @@ public class Snowball : NetworkBehaviour
     [SerializeField] private float followSmoothSpeed = 25f;
     [SerializeField] private LayerMask groundLayers;
 
+    [Header("Snowman Building")]
+    [SerializeField] private NetworkObject snowmanPrefab;
+
     [Header("Debug Visualization")]
     [SerializeField] private bool showSnowCheckGizmo = true;
 
@@ -30,10 +33,13 @@ public class Snowball : NetworkBehaviour
     private Vector3 _lastPosition;
     private bool hasPrintedFull = false;
     private bool isCollectingSnow = false;
+    private bool _consumed = false; // used up in a snowman, waiting to despawn
 
     public float Size => networkSize.Value;
     public bool IsFull => networkSize.Value >= maxSize;
     public bool IsHeld => _holder != null;
+    public PlayerMovement Holder => _holder; // server only
+    public bool IsConsumed => _consumed;
     public float HoldDistancePadding => holdDistancePadding;
 
     private void Awake()
@@ -147,6 +153,26 @@ public class Snowball : NetworkBehaviour
                 Debug.Log("I AM FULL");
             }
         }
+    }
+
+    // --- SNOWMAN BUILDING ---
+    public void MarkConsumed()
+    {
+        if (IsServer) _consumed = true;
+    }
+
+    private void OnCollisionEnter(Collision collision) => TryBuildSnowmanWith(collision);
+    private void OnCollisionStay(Collision collision) => TryBuildSnowmanWith(collision);   // balls may already touch when they become full
+
+    private void TryBuildSnowmanWith(Collision collision)
+    {
+        if (!IsServer || _consumed) return;
+        if (!collision.gameObject.TryGetComponent<Snowball>(out var other)) return;
+
+        // Both balls get this callback: only the one with the lower id handles it
+        if (NetworkObjectId > other.NetworkObjectId) return;
+
+        SnowmanBuilder.TryBuild(this, other, snowmanPrefab);
     }
 
     private void OnSizeChanged(float previousValue, float newValue)
