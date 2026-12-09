@@ -183,10 +183,13 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Snowball
   ShowTopMostFoldoutHeaderGroup: 1
-  minSize: 1
-  maxSize: 10
-  snowCollectRate: 25
-  snowToSizeRatio: 0.02
+  minSize: 0.3
+  maxSize: 1.5
+  snowCollectRate: 5
+  snowToSizeRatio: 0.01
+  freshHoldHeight: 0.8
+  freshHoldDistance: 0.9
+  throwUpwardBoost: 2.5
   holdDistancePadding: 0.75
   followSmoothSpeed: 25
   groundLayers:
