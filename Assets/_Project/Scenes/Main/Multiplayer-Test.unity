@@ -2982,6 +2982,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 769911594}
     m_Modifications:
+    - target: {fileID: 2793620440415950979, guid: eed1cec880e444b4aa4bdbc62ea4f8b4, type: 3}
+      propertyPath: m_Name
+      value: Obs_WinterTreePineShort (1)
+      objectReference: {fileID: 0}
     - target: {fileID: 2793620440415950976, guid: eed1cec880e444b4aa4bdbc62ea4f8b4, type: 3}
       propertyPath: m_LocalScale.x
       value: 1.2545469
@@ -3033,10 +3037,6 @@ PrefabInstance:
     - target: {fileID: 2793620440415950976, guid: eed1cec880e444b4aa4bdbc62ea4f8b4, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 2793620440415950979, guid: eed1cec880e444b4aa4bdbc62ea4f8b4, type: 3}
-      propertyPath: m_Name
-      value: Obs_WinterTreePineShort (1)
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -9286,6 +9286,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 769911594}
     m_Modifications:
+    - target: {fileID: 2793620440415950979, guid: eed1cec880e444b4aa4bdbc62ea4f8b4, type: 3}
+      propertyPath: m_Name
+      value: Obs_WinterTreePineShort
+      objectReference: {fileID: 0}
     - target: {fileID: 2793620440415950976, guid: eed1cec880e444b4aa4bdbc62ea4f8b4, type: 3}
       propertyPath: m_LocalScale.x
       value: 1.3415774
@@ -9337,10 +9341,6 @@ PrefabInstance:
     - target: {fileID: 2793620440415950976, guid: eed1cec880e444b4aa4bdbc62ea4f8b4, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 2793620440415950979, guid: eed1cec880e444b4aa4bdbc62ea4f8b4, type: 3}
-      propertyPath: m_Name
-      value: Obs_WinterTreePineShort
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -30124,10 +30124,6 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 769911594}
     m_Modifications:
-    - target: {fileID: 2781860260116541608, guid: a12dde09069d1a3498ae29a618094e34, type: 3}
-      propertyPath: m_Name
-      value: Obs_WinterCrate_LG (1)
-      objectReference: {fileID: 0}
     - target: {fileID: 7242936105845766631, guid: a12dde09069d1a3498ae29a618094e34, type: 3}
       propertyPath: m_LocalScale.x
       value: 1.5000001
@@ -30175,6 +30171,10 @@ PrefabInstance:
     - target: {fileID: 7242936105845766631, guid: a12dde09069d1a3498ae29a618094e34, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2781860260116541608, guid: a12dde09069d1a3498ae29a618094e34, type: 3}
+      propertyPath: m_Name
+      value: Obs_WinterCrate_LG (1)
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -30927,6 +30927,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 769911594}
     m_Modifications:
+    - target: {fileID: 2793620440415950979, guid: eed1cec880e444b4aa4bdbc62ea4f8b4, type: 3}
+      propertyPath: m_Name
+      value: Obs_WinterTreePineShort (2)
+      objectReference: {fileID: 0}
     - target: {fileID: 2793620440415950976, guid: eed1cec880e444b4aa4bdbc62ea4f8b4, type: 3}
       propertyPath: m_LocalScale.x
       value: 1.1935979
@@ -30978,10 +30982,6 @@ PrefabInstance:
     - target: {fileID: 2793620440415950976, guid: eed1cec880e444b4aa4bdbc62ea4f8b4, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 2793620440415950979, guid: eed1cec880e444b4aa4bdbc62ea4f8b4, type: 3}
-      propertyPath: m_Name
-      value: Obs_WinterTreePineShort (2)
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
