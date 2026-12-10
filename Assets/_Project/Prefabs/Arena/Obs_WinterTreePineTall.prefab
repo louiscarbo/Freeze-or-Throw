@@ -1,0 +1,106 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1001 &4772441957978421291
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 1794441955, guid: b29d3985dd86f1442be771350adae0ec, type: 3}
+      propertyPath: m_Name
+      value: Obs_WinterTreePineTall
+      objectReference: {fileID: 0}
+    - target: {fileID: 1794441955, guid: b29d3985dd86f1442be771350adae0ec, type: 3}
+      propertyPath: m_Layer
+      value: 8
+      objectReference: {fileID: 0}
+    - target: {fileID: 1794441958, guid: b29d3985dd86f1442be771350adae0ec, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 1.4768459
+      objectReference: {fileID: 0}
+    - target: {fileID: 1794441958, guid: b29d3985dd86f1442be771350adae0ec, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 1.4768457
+      objectReference: {fileID: 0}
+    - target: {fileID: 1794441958, guid: b29d3985dd86f1442be771350adae0ec, type: 3}
+      propertyPath: m_LocalScale.z
+      value: 1.4768459
+      objectReference: {fileID: 0}
+    - target: {fileID: 1794441958, guid: b29d3985dd86f1442be771350adae0ec, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -25.841944
+      objectReference: {fileID: 0}
+    - target: {fileID: 1794441958, guid: b29d3985dd86f1442be771350adae0ec, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.5584632
+      objectReference: {fileID: 0}
+    - target: {fileID: 1794441958, guid: b29d3985dd86f1442be771350adae0ec, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 20.89439
+      objectReference: {fileID: 0}
+    - target: {fileID: 1794441958, guid: b29d3985dd86f1442be771350adae0ec, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0.53250283
+      objectReference: {fileID: 0}
+    - target: {fileID: 1794441958, guid: b29d3985dd86f1442be771350adae0ec, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1794441958, guid: b29d3985dd86f1442be771350adae0ec, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0.8464282
+      objectReference: {fileID: 0}
+    - target: {fileID: 1794441958, guid: b29d3985dd86f1442be771350adae0ec, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1794441958, guid: b29d3985dd86f1442be771350adae0ec, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1794441958, guid: b29d3985dd86f1442be771350adae0ec, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1794441958, guid: b29d3985dd86f1442be771350adae0ec, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 1794441955, guid: b29d3985dd86f1442be771350adae0ec, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1565909332812483275}
+  m_SourcePrefab: {fileID: 100100000, guid: b29d3985dd86f1442be771350adae0ec, type: 3}
+--- !u!1 &4772441956536826568 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 1794441955, guid: b29d3985dd86f1442be771350adae0ec, type: 3}
+  m_PrefabInstance: {fileID: 4772441957978421291}
+  m_PrefabAsset: {fileID: 0}
+--- !u!136 &1565909332812483275
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4772441956536826568}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.5982664
+  m_Height: 3.0247912
+  m_Direction: 1
+  m_Center: {x: -0.00029284827, y: 1.5123956, z: -0.0029681127}

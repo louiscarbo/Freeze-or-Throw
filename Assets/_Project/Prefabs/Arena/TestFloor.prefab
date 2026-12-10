@@ -1,0 +1,155 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1001 &4162544024562804451
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 1599981107771288551, guid: 504bafe616f9e574cacede753ca1f8ca, type: 3}
+      propertyPath: m_Name
+      value: WinterCubeMedium Variant
+      objectReference: {fileID: 0}
+    - target: {fileID: 1599981107771288551, guid: 504bafe616f9e574cacede753ca1f8ca, type: 3}
+      propertyPath: m_Layer
+      value: 7
+      objectReference: {fileID: 0}
+    - target: {fileID: 1599981107771389895, guid: 504bafe616f9e574cacede753ca1f8ca, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 34.999996
+      objectReference: {fileID: 0}
+    - target: {fileID: 1599981107771389895, guid: 504bafe616f9e574cacede753ca1f8ca, type: 3}
+      propertyPath: m_LocalScale.z
+      value: 34.999996
+      objectReference: {fileID: 0}
+    - target: {fileID: 1599981107771389895, guid: 504bafe616f9e574cacede753ca1f8ca, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1599981107771389895, guid: 504bafe616f9e574cacede753ca1f8ca, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1599981107771389895, guid: 504bafe616f9e574cacede753ca1f8ca, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1599981107771389895, guid: 504bafe616f9e574cacede753ca1f8ca, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 1599981107771389895, guid: 504bafe616f9e574cacede753ca1f8ca, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1599981107771389895, guid: 504bafe616f9e574cacede753ca1f8ca, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1599981107771389895, guid: 504bafe616f9e574cacede753ca1f8ca, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1599981107771389895, guid: 504bafe616f9e574cacede753ca1f8ca, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1599981107771389895, guid: 504bafe616f9e574cacede753ca1f8ca, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1599981107771389895, guid: 504bafe616f9e574cacede753ca1f8ca, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 1599981107771288551, guid: 504bafe616f9e574cacede753ca1f8ca, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2000680906952081243}
+    - targetCorrespondingSourceObject: {fileID: 1599981107771288551, guid: 504bafe616f9e574cacede753ca1f8ca, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1187398188343421932}
+    - targetCorrespondingSourceObject: {fileID: 1599981107771288551, guid: 504bafe616f9e574cacede753ca1f8ca, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 8261082793029617711}
+  m_SourcePrefab: {fileID: 100100000, guid: 504bafe616f9e574cacede753ca1f8ca, type: 3}
+--- !u!1 &3454285014629780740 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 1599981107771288551, guid: 504bafe616f9e574cacede753ca1f8ca, type: 3}
+  m_PrefabInstance: {fileID: 4162544024562804451}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &2000680906952081243
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3454285014629780740}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
+  GlobalObjectIdHash: 3170298445
+  InScenePlacedSourceGlobalObjectIdHash: 0
+  m_InScenePlacedDisabledByDefault: 0
+  DeferredDespawnTick: 0
+  Ownership: 1
+  AlwaysReplicateAsRoot: 0
+  SynchronizeTransform: 1
+  m_InScenePlaced: 1
+  ActiveSceneSynchronization: 0
+  SceneMigrationSynchronization: 0
+  SpawnWithObservers: 1
+  DontDestroyWithOwner: 0
+  AutoObjectParentSync: 1
+  SyncOwnerTransformWhenParented: 1
+  AllowOwnerToParent: 0
+--- !u!114 &1187398188343421932
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3454285014629780740}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ceb68cb86215d4c4bb039c3a18064bbb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SnowGridManager
+  ShowTopMostFoldoutHeaderGroup: 1
+  gridWidth: 70
+  gridHeight: 70
+  arenaWorldSize: 70
+  maxSnowPerCell: 1
+  edgeSnowMultiplier: 0.15
+  falloffSharpness: 1.5
+  snowQuadRenderer: {fileID: 0}
+  fullSnowColor: {r: 0.48113203, g: 1, b: 1, a: 1}
+  emptyGroundColor: {r: 0.25, g: 0.35, b: 0.45, a: 0}
+--- !u!65 &8261082793029617711
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3454285014629780740}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 2.0000002, y: 1.0523419, z: 1.9999998}
+  m_Center: {x: 0, y: 0.02617082, z: 0}

@@ -1,0 +1,106 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1001 &3450753088909712932
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 430908826, guid: d6b6b743da6c35e469a9163c30f369d7, type: 3}
+      propertyPath: m_Name
+      value: Obs_WinterTreeApplesShortG_v2
+      objectReference: {fileID: 0}
+    - target: {fileID: 430908826, guid: d6b6b743da6c35e469a9163c30f369d7, type: 3}
+      propertyPath: m_Layer
+      value: 8
+      objectReference: {fileID: 0}
+    - target: {fileID: 430908829, guid: d6b6b743da6c35e469a9163c30f369d7, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 1.031094
+      objectReference: {fileID: 0}
+    - target: {fileID: 430908829, guid: d6b6b743da6c35e469a9163c30f369d7, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 1.031094
+      objectReference: {fileID: 0}
+    - target: {fileID: 430908829, guid: d6b6b743da6c35e469a9163c30f369d7, type: 3}
+      propertyPath: m_LocalScale.z
+      value: 1.031094
+      objectReference: {fileID: 0}
+    - target: {fileID: 430908829, guid: d6b6b743da6c35e469a9163c30f369d7, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 5.9289765
+      objectReference: {fileID: 0}
+    - target: {fileID: 430908829, guid: d6b6b743da6c35e469a9163c30f369d7, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.53804785
+      objectReference: {fileID: 0}
+    - target: {fileID: 430908829, guid: d6b6b743da6c35e469a9163c30f369d7, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -24.712788
+      objectReference: {fileID: 0}
+    - target: {fileID: 430908829, guid: d6b6b743da6c35e469a9163c30f369d7, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0.6842374
+      objectReference: {fileID: 0}
+    - target: {fileID: 430908829, guid: d6b6b743da6c35e469a9163c30f369d7, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 430908829, guid: d6b6b743da6c35e469a9163c30f369d7, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0.7292593
+      objectReference: {fileID: 0}
+    - target: {fileID: 430908829, guid: d6b6b743da6c35e469a9163c30f369d7, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 430908829, guid: d6b6b743da6c35e469a9163c30f369d7, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 430908829, guid: d6b6b743da6c35e469a9163c30f369d7, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 430908829, guid: d6b6b743da6c35e469a9163c30f369d7, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 430908826, guid: d6b6b743da6c35e469a9163c30f369d7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2975629270982033780}
+  m_SourcePrefab: {fileID: 100100000, guid: d6b6b743da6c35e469a9163c30f369d7, type: 3}
+--- !u!1 &3450753089070742462 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 430908826, guid: d6b6b743da6c35e469a9163c30f369d7, type: 3}
+  m_PrefabInstance: {fileID: 3450753088909712932}
+  m_PrefabAsset: {fileID: 0}
+--- !u!136 &2975629270982033780
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3450753089070742462}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.5713589
+  m_Height: 1.9783717
+  m_Direction: 1
+  m_Center: {x: 0.005282879, y: 0.98918587, z: 0.016052246}
