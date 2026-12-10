@@ -177,6 +177,17 @@ public class PlayerMovement : NetworkBehaviour
         _rb.MovePosition(_rb.position + moveDelta);
         _rb.MoveRotation(nextRot);
     }
+
+    private void LateUpdate()
+    {
+        if (!IsOwner || IsServer) return;
+
+        if (_heldSnowballRef.Value.TryGet(out NetworkObject ballObj) &&
+            ballObj.TryGetComponent<Snowball>(out var heldBall))
+        {
+            heldBall.UpdateLocalHolderVisual(transform, IsHoldingFreshSnowball);
+        }
+    }
     
     // --- HANDLER FUNCTIONS ---
     private void HandleGrabDropPressed()

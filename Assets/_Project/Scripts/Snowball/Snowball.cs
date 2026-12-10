@@ -38,6 +38,10 @@ public class Snowball : NetworkBehaviour
     private Vector3 _lastPosition;
     private bool hasPrintedFull = false;
     private bool isCollectingSnow = false;
+    // parameters for visual position
+    private int _lastLocalVisualFrame = -1;
+    private Vector3 _lastLocalVisualPos;
+    private Quaternion _localVisualRot;
 
     public float Size => networkSize.Value;
     public bool IsFull => networkSize.Value >= maxSize;
@@ -157,7 +161,8 @@ public class Snowball : NetworkBehaviour
         float distanceInFront = radius + holdDistancePadding;
 
         Vector3 targetPos = _holder.transform.position + (_holder.transform.forward * distanceInFront);
-        targetPos.y = GetGroundY(targetPos, radius) + radius + 0.005f;   // rest on the ground plane at y = 0
+        float refY = Mathf.Max(_rb.position.y, _holder.transform.position.y);
+        targetPos.y = GetGroundY(targetPos, radius, refY) + radius + 0.005f;
         //Debug.Log($"Ball moved to y={targetPos.y} (ground at {GetGroundY(targetPos, radius)} + radius {radius})");
 
         Vector3 nextPos = Vector3.Lerp(_rb.position, targetPos, followSmoothSpeed * Time.fixedDeltaTime);
@@ -221,11 +226,61 @@ public class Snowball : NetworkBehaviour
         transform.localScale = Vector3.one * currentSize;
     }
 
-    // --- HELPER FUNCTIONS ---
-    private float GetGroundY(Vector3 xzPos, float radius)
+    /// <summary>
+    /// Client-only visual prediction so the holding player doesn't see round-trip lag.
+    /// </summary>
+    /// <param name="holder"></param>
+    /// <param name="isFresh"></param>
+    public void UpdateLocalHolderVisual(Transform holder, bool isFresh)
     {
-        float startY = Mathf.Max(_rb.position.y, _holder != null ? _holder.transform.position.y : _rb.position.y) + radius + 5f;
-        Vector3 rayOrigin = new Vector3(xzPos.x, _rb.position.y + radius, xzPos.z);
+        if (IsServer || holder == null) return;
+
+        bool justStarted = Time.frameCount - _lastLocalVisualFrame > 1;
+        _lastLocalVisualFrame = Time.frameCount;
+
+        if (isFresh)
+        {
+            Vector3 freshPos = holder.position + holder.forward * freshHoldDistance;
+            freshPos.y = holder.position.y + freshHoldHeight;
+            transform.position = freshPos;
+            _lastLocalVisualPos = freshPos;
+            _localVisualRot = transform.rotation;
+            return;
+        }
+
+        float radius = networkSize.Value * 0.5f;
+        float distanceInFront = radius + holdDistancePadding;
+        Vector3 targetPos = holder.position + holder.forward * distanceInFront;
+        targetPos.y = GetGroundY(targetPos, radius, holder.position.y) + radius + 0.005f;
+
+        if (justStarted)
+        {
+            _lastLocalVisualPos = targetPos;
+            _localVisualRot = transform.rotation;
+        }
+
+        Vector3 displacement = targetPos - _lastLocalVisualPos;
+        displacement.y = 0f;
+
+        float distanceMoved = displacement.magnitude;
+        if (distanceMoved > 0.002f)
+        {
+            Vector3 rollAxis = Vector3.Cross(Vector3.up, displacement.normalized);
+            float angleDegrees = (distanceMoved / Mathf.Max(0.1f, radius)) * Mathf.Rad2Deg;
+            _localVisualRot = Quaternion.AngleAxis(angleDegrees, rollAxis) * _localVisualRot;
+        }
+
+        transform.position = targetPos;
+        transform.rotation = _localVisualRot;
+        _lastLocalVisualPos = targetPos;
+    }
+
+    // --- HELPER FUNCTIONS ---
+    private float GetGroundY(Vector3 xzPos, float radius, float referenceY)
+    {
+        //float startY = Mathf.Max(_rb.position.y, _holder != null ? _holder.transform.position.y : _rb.position.y) + radius + 5f;
+        float startY = referenceY + radius + 5f;
+        Vector3 rayOrigin = new Vector3(xzPos.x, startY, xzPos.z);
 
         if (Physics.Raycast(rayOrigin, Vector3.down, out RaycastHit hit, 30f, groundLayers, QueryTriggerInteraction.Ignore))
         {
@@ -233,7 +288,7 @@ public class Snowball : NetworkBehaviour
         }
 
         // fallback for no ground underneath (water or hole)
-        return _rb.position.y - radius;
+        return referenceY - radius;
     }
 
     private void OnDrawGizmos()
