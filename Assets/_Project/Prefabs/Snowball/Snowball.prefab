@@ -183,18 +183,16 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Snowball
   ShowTopMostFoldoutHeaderGroup: 1
-  minSize: 0.3
-  maxSize: 1.5
-  snowCollectRate: 5
-  snowToSizeRatio: 0.01
-  freshHoldHeight: 0.8
-  freshHoldDistance: 0.9
-  throwUpwardBoost: 2.5
+  minSize: 0.5
+  maxSize: 2
+  snowCollectRate: 25
+  snowToSizeRatio: 0.02
   holdDistancePadding: 0.75
   followSmoothSpeed: 25
   groundLayers:
     serializedVersion: 2
     m_Bits: 128
+  snowmanPrefab: {fileID: 2042037169573280440, guid: 2d55adb2a1555412fa0577d265fef12e, type: 3}
   showSnowCheckGizmo: 1
 --- !u!114 &1904552582481729815
 MonoBehaviour:

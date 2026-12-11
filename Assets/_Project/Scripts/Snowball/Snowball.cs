@@ -24,6 +24,9 @@ public class Snowball : NetworkBehaviour
     [SerializeField] private LayerMask groundLayers;
     private HoldMode _holdMode = HoldMode.None;
 
+    [Header("Snowman Building")]
+    [SerializeField] private NetworkObject snowmanPrefab;
+
     [Header("Debug Visualization")]
     [SerializeField] private bool showSnowCheckGizmo = true;
 
@@ -38,6 +41,7 @@ public class Snowball : NetworkBehaviour
     private Vector3 _lastPosition;
     private bool hasPrintedFull = false;
     private bool isCollectingSnow = false;
+    private bool _consumed = false;
     // parameters for visual position
     private int _lastLocalVisualFrame = -1;
     private Vector3 _lastLocalVisualPos;
@@ -46,6 +50,8 @@ public class Snowball : NetworkBehaviour
     public float Size => networkSize.Value;
     public bool IsFull => networkSize.Value >= maxSize;
     public bool IsHeld => _holder != null;
+    public PlayerMovement Holder => _holder; // server only
+    public bool IsConsumed => _consumed;
     public float HoldDistancePadding => holdDistancePadding;
 
     private void Awake()
@@ -76,7 +82,7 @@ public class Snowball : NetworkBehaviour
 
     public bool TryAssignHolder(PlayerMovement player, bool startAsFresh = false)
     {
-        if (!IsServer || _holder != null || player == null) return false;
+        if (!IsServer || _holder != null || _consumed || player == null) return false;
 
         _holder = player;
         _holdMode = startAsFresh ? HoldMode.Fresh : HoldMode.Rolling;
@@ -210,6 +216,28 @@ public class Snowball : NetworkBehaviour
         }
     }
 
+    // --- SNOWMAN BUILDING ---
+    public void MarkConsumed()
+    {
+        if (IsServer) _consumed = true;
+    }
+
+    private void OnCollisionEnter(Collision collision) => TryBuildSnowmanWith(collision);
+    private void OnCollisionStay(Collision collision) => TryBuildSnowmanWith(collision);   // balls may already touch when they become full
+
+    private void TryBuildSnowmanWith(Collision collision)
+    {
+        if (!IsServer || _consumed) return;
+        if (!collision.gameObject.TryGetComponent<Snowball>(out var other)) return;
+
+        // Both balls get this callback: only the one with the lower id handles it
+        if (NetworkObjectId > other.NetworkObjectId) return;
+
+        SnowmanBuilder.TryBuild(this, other, snowmanPrefab);
+    }
+
+    // --- EVENT FUNCTIONS ---
+
     private void OnSizeChanged(float previousValue, float newValue)
     {
         UpdateVisualScale(newValue);
@@ -221,6 +249,7 @@ public class Snowball : NetworkBehaviour
         }
     }
 
+    // --- UPDATE FUNCTIONS ---
     private void UpdateVisualScale(float currentSize)
     {
         transform.localScale = Vector3.one * currentSize;

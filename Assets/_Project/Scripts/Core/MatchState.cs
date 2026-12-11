@@ -22,6 +22,7 @@ namespace FreezeOrThrow.Core
             scores.OnListChanged += HandleScoresChanged;
             if (IsServer)
             {
+                SnowmanBuilder.OnSnowmanBuilt += HandleSnowmanBuilt;
                 startServerTime.Value = NetworkManager.ServerTime.Time + countdownSeconds;
                 endServerTime.Value = startServerTime.Value + matchDurationSeconds;
                 for (int playerSlot = 0; playerSlot < PlayerCount; playerSlot++)
@@ -36,6 +37,20 @@ namespace FreezeOrThrow.Core
         public override void OnNetworkDespawn()
         {
             scores.OnListChanged -= HandleScoresChanged;
+            SnowmanBuilder.OnSnowmanBuilt -= HandleSnowmanBuilt;
+        }
+
+        void HandleSnowmanBuilt(ulong builderClientId)
+        {
+            PlayerList playerList = FindFirstObjectByType<PlayerList>();
+            int playerSlot = playerList != null && playerList.IsSpawned ? playerList.SlotOf(builderClientId) : -1;
+            if (playerSlot < 0)
+            {
+                Debug.LogWarning($"MatchState: no player slot for client {builderClientId}, snowman not scored.");
+                return;
+            }
+
+            AddPoint(playerSlot);
         }
 
         void HandleScoresChanged(NetworkListEvent<int> change)
