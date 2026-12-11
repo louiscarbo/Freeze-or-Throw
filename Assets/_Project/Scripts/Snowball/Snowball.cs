@@ -24,6 +24,9 @@ public class Snowball : NetworkBehaviour
     [SerializeField] private LayerMask groundLayers;
     private HoldMode _holdMode = HoldMode.None;
 
+    [Header("Snowman Building")]
+    [SerializeField] private NetworkObject snowmanPrefab;
+
     [Header("Debug Visualization")]
     [SerializeField] private bool showSnowCheckGizmo = true;
 
@@ -38,6 +41,7 @@ public class Snowball : NetworkBehaviour
     private Vector3 _lastPosition;
     private bool hasPrintedFull = false;
     private bool isCollectingSnow = false;
+    private bool _consumed = false;
     // parameters for visual position
     private int _lastLocalVisualFrame = -1;
     private Vector3 _lastLocalVisualPos;
@@ -78,7 +82,7 @@ public class Snowball : NetworkBehaviour
 
     public bool TryAssignHolder(PlayerMovement player, bool startAsFresh = false)
     {
-        if (!IsServer || _holder != null || player == null) return false;
+        if (!IsServer || _holder != null || _consumed || player == null) return false;
 
         _holder = player;
         _holdMode = startAsFresh ? HoldMode.Fresh : HoldMode.Rolling;
@@ -232,6 +236,8 @@ public class Snowball : NetworkBehaviour
         SnowmanBuilder.TryBuild(this, other, snowmanPrefab);
     }
 
+    // --- EVENT FUNCTIONS ---
+
     private void OnSizeChanged(float previousValue, float newValue)
     {
         UpdateVisualScale(newValue);
@@ -243,6 +249,7 @@ public class Snowball : NetworkBehaviour
         }
     }
 
+    // --- UPDATE FUNCTIONS ---
     private void UpdateVisualScale(float currentSize)
     {
         transform.localScale = Vector3.one * currentSize;
