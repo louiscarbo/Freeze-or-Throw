@@ -1,11 +1,12 @@
-using System.Numerics;
 using Unity.Netcode;
 using UnityEngine;
 using Quaternion = UnityEngine.Quaternion;
 using Vector2 = UnityEngine.Vector2;
 using Vector3 = UnityEngine.Vector3;
 
+
 [RequireComponent(typeof(Rigidbody), typeof(Collider), typeof(PlayerInputHandler))]
+[RequireComponent(typeof(PlayerAimController))]
 public class PlayerMovement : NetworkBehaviour
 {
     private PlayerInputHandler _inputHandler;
@@ -24,6 +25,14 @@ public class PlayerMovement : NetworkBehaviour
     [Header("Snowball Grab")]
     public float grabRange = 2.2f;
 
+    [Header("Snowball Create & Throw")]
+    public NetworkObject snowballPrefab;
+    public float throwForce = 16f;
+    public float aimMaxRange = 12f;
+
+    private PlayerAimController _aimController;
+    private bool _waitingForRollTransition;
+
     [Header("Obstacle Blocking")]
     public LayerMask obstacleLayers;
 
@@ -41,11 +50,22 @@ public class PlayerMovement : NetworkBehaviour
         NetworkVariableWritePermission.Server
     );
 
-    public bool IsRollingSnowball => _heldSnowballRef.Value.TryGet(out _);
+    // server-authoritative player state
+    private readonly NetworkVariable<PlayerState> _netState = new NetworkVariable<PlayerState>(
+        PlayerState.EmptyHanded,
+        NetworkVariableReadPermission.Everyone,
+        NetworkVariableWritePermission.Server
+    );
+
+    //public bool IsRollingSnowball => _heldSnowballRef.Value.TryGet(out _);
+    public bool IsRollingSnowball => _netState.Value == PlayerState.RollingSnowball;
+    public bool IsHoldingFreshSnowball => _netState.Value == PlayerState.HoldingFreshSnowball;
+
 
     private void Awake()
     {
         _inputHandler = GetComponent<PlayerInputHandler>();
+        _aimController = GetComponent<PlayerAimController>();
         _rb = GetComponent<Rigidbody>();
         _playerCollider = GetComponent<Collider>();
     }
@@ -61,14 +81,18 @@ public class PlayerMovement : NetworkBehaviour
         {
             _inputHandler.OnGrabDropPressed += HandleGrabDropPressed;
             _inputHandler.OnCreatePressed += HandleCreatePressed;
+            _inputHandler.OnPushThrowPressed += HandlePushThrowPressed;
+            _inputHandler.SetState(_netState.Value);
         }
         else
         {
             _inputHandler.enabled = false;
+            _aimController.enabled = false;
             _rb.isKinematic = true;
         }
 
         _heldSnowballRef.OnValueChanged += OnHeldSnowballChanged;
+        _netState.OnValueChanged += OnStateChanged;
 
         // apply collision ignore if this player was already holding a ball when we spawned
         ApplyCollisionIgnore(_heldSnowballRef.Value, true);
@@ -77,104 +101,19 @@ public class PlayerMovement : NetworkBehaviour
     public override void OnNetworkDespawn()
     {
         _heldSnowballRef.OnValueChanged -= OnHeldSnowballChanged;
+        _netState.OnValueChanged -= OnStateChanged;
 
         if (IsOwner)
         {
             _inputHandler.OnGrabDropPressed -= HandleGrabDropPressed;
             _inputHandler.OnCreatePressed -= HandleCreatePressed;
+            _inputHandler.OnPushThrowPressed -= HandlePushThrowPressed;
+            _aimController.StopAiming();
         }
 
-        if (IsServer && _heldSnowballRef.Value.TryGet(out NetworkObject ballObj) &&
-            ballObj.TryGetComponent<Snowball>(out var ball))
+        if (IsServer)
         {
-            ball.ReleaseHolder(this);
-            _heldSnowballRef.Value = default;
-        }
-    }
-    
-    private void HandleGrabDropPressed()
-    {
-        if (!IsOwner) return;
-        RequestGrabOrDropRpc();
-    }
-
-    private void HandleCreatePressed()
-    {
-        //TODO: create Snowball
-    }
-
-    [Rpc(SendTo.Server)]
-    private void RequestGrabOrDropRpc()
-    {
-        // if already holding snowball, drop it
-        if (_heldSnowballRef.Value.TryGet(out NetworkObject heldObj))
-        {
-            if (heldObj.TryGetComponent<Snowball>(out var heldBall))
-            {
-                heldBall.ReleaseHolder(this);
-            }
-            _heldSnowballRef.Value = default;
-            return;
-        }
-
-        // else, find closest snowball in range
-        Collider[] hits = Physics.OverlapSphere(transform.position, grabRange);
-        Snowball closestBall = null;
-        float closestDist = float.MaxValue;
-
-        foreach (var hit in hits)
-        {
-            if (hit.TryGetComponent<Snowball>(out var ball) && !ball.IsHeld)
-            {
-                // measure from surface of snowball to account for snowball size
-                float dist = Vector3.Distance(transform.position, ball.transform.position) - ball.Size * 0.5f;
-                if (dist <= grabRange && dist < closestDist)
-                {
-                    closestDist = dist;
-                    closestBall = ball;
-                }
-            }
-        }
-
-        if (closestBall != null && closestBall.TryAssignHolder(this))
-        {
-            _heldSnowballRef.Value = closestBall.NetworkObject;
-        }
-    }
-
-    // to be called usually by server systems (freeze penalty, ring-out, steal power-up, etc)
-    public void ForceReleaseSnowballOnServer()
-    {
-        if (!IsServer) return;
-
-        if (_heldSnowballRef.Value.TryGet(out NetworkObject heldObj) &&
-            heldObj.TryGetComponent<Snowball>(out var heldBall))
-        {
-            heldBall.ReleaseHolder(this);
-        }
-        _heldSnowballRef.Value = default;
-    }
-
-    private void OnHeldSnowballChanged(NetworkObjectReference prev, NetworkObjectReference curr)
-    {
-        // re enable collision with old snowball, ignore collision with newly held snowball
-        ApplyCollisionIgnore(prev, false);
-        ApplyCollisionIgnore(curr, true);
-
-        if (IsOwner)
-        {
-            bool holding = curr.TryGet(out _);
-            _inputHandler.SetState(holding ? PlayerState.RollingSnowball : PlayerState.EmptyHanded);
-        }
-    }
-
-    private void ApplyCollisionIgnore(NetworkObjectReference ballRef, bool ignore)
-    {
-        if (_playerCollider == null) return;
-
-        if (ballRef.TryGet(out NetworkObject ballObj) && ballObj.TryGetComponent<Collider>(out var ballCol))
-        {
-            Physics.IgnoreCollision(_playerCollider, ballCol, ignore);
+            ForceReleaseSnowballOnServer();
         }
     }
 
@@ -184,6 +123,26 @@ public class PlayerMovement : NetworkBehaviour
 
         // Yield movement control while swinging on a grapple pole
         if (TryGetComponent<GrappleHook>(out var grapple) && grapple.IsSwinging) return;
+
+        // player looking at aim position and start rolling logic
+        if (IsHoldingFreshSnowball)
+        {
+            // player looking at aim pos
+            if (_aimController != null && _aimController.AimDirection.sqrMagnitude > 0.001f)
+            {
+                Quaternion aimRot = Quaternion.LookRotation(_aimController.AimDirection);
+                _rb.MoveRotation(Quaternion.Slerp(_rb.rotation, aimRot, rotationSpeed * Time.fixedDeltaTime));
+            }
+
+            // moving transitions fresh snowball into Rolling mode
+            if (!_waitingForRollTransition && _inputHandler.standardMoveInput.sqrMagnitude > 0.05f)
+            {
+                _waitingForRollTransition = true;
+                RequestStartRollingRpc();
+            }
+
+            return;
+        }
 
         Vector3 moveDelta;
         Quaternion nextRot = _rb.rotation;
@@ -195,12 +154,6 @@ public class PlayerMovement : NetworkBehaviour
             float turn = tankInput.x * tankTurnSpeed * Time.fixedDeltaTime;
             nextRot = _rb.rotation * Quaternion.Euler(0f, turn, 0f);
             moveDelta = (nextRot * Vector3.forward) * (tankInput.y * rollingMoveSpeed * Time.fixedDeltaTime);
-            //_rb.MoveRotation(nextRot);
-
-            // Vector3 forwardMove = (nextRot * Vector3.forward) * (tankInput.y * rollingMoveSpeed * Time.fixedDeltaTime);
-            // _rb.MovePosition(_rb.position + forwardMove);
-            
-            //return;
         } else
         {
             Vector2 moveInput = IsRollingSnowball ? _inputHandler.tankMoveInput : _inputHandler.standardMoveInput;
@@ -223,14 +176,181 @@ public class PlayerMovement : NetworkBehaviour
 
         _rb.MovePosition(_rb.position + moveDelta);
         _rb.MoveRotation(nextRot);
+    }
 
-        // _rb.MovePosition(_rb.position + moveDir * activeSpeed * Time.fixedDeltaTime);
+    private void LateUpdate()
+    {
+        if (!IsOwner || IsServer) return;
 
-        // if (moveDir != Vector3.zero)
-        // {
-        //     Quaternion targetRot = Quaternion.LookRotation(moveDir);
-        //     _rb.MoveRotation(Quaternion.Slerp(_rb.rotation, targetRot, rotationSpeed * Time.fixedDeltaTime));
-        // }
+        if (_heldSnowballRef.Value.TryGet(out NetworkObject ballObj) &&
+            ballObj.TryGetComponent<Snowball>(out var heldBall))
+        {
+            heldBall.UpdateLocalHolderVisual(transform, IsHoldingFreshSnowball);
+        }
+    }
+    
+    // --- HANDLER FUNCTIONS ---
+    private void HandleGrabDropPressed()
+    {
+        if (!IsOwner) return;
+        RequestGrabOrDropRpc();
+    }
+
+    private void HandleCreatePressed()
+    {
+        if (!IsOwner || _netState.Value != PlayerState.EmptyHanded) return;
+        RequestCreateSnowballRpc();
+    }
+
+    private void HandlePushThrowPressed()
+    {
+        if (!IsOwner) return;
+
+        if (_netState.Value == PlayerState.HoldingFreshSnowball)
+        {
+            Vector3 dir = _aimController != null ? _aimController.AimDirection : transform.forward;
+            RequestThrowSnowballRpc(dir);
+        }
+        //TODO: Else Push (while EmptyHanded) or ThrowForward (while RollingSnowball)
+    }
+
+    // --- REQUEST RPC FUNCTIONS ---
+    [Rpc(SendTo.Server)]
+    private void RequestGrabOrDropRpc()
+    {
+        // if already holding snowball, cancel (if fresh) or drop (if rolling)
+        if (_heldSnowballRef.Value.TryGet(out NetworkObject heldObj))
+        {
+            if (_netState.Value == PlayerState.HoldingFreshSnowball)
+            {
+                heldObj.Despawn();
+            } else if (heldObj.TryGetComponent<Snowball>(out var heldBall))
+            {
+                heldBall.ReleaseHolder(this);
+            }
+
+            _heldSnowballRef.Value = default;
+            _netState.Value = PlayerState.EmptyHanded;
+            return;
+        }
+
+        // else, find closest snowball in range
+        Collider[] hits = Physics.OverlapSphere(transform.position, grabRange);
+        Snowball closestBall = null;
+        float closestDist = float.MaxValue;
+
+        foreach (var hit in hits)
+        {
+            if (hit.TryGetComponent<Snowball>(out var ball) && !ball.IsHeld)
+            {
+                // measure from surface of snowball to account for snowball size
+                float dist = Vector3.Distance(transform.position, ball.transform.position) - ball.Size * 0.5f;
+                if (dist <= grabRange && dist < closestDist)
+                {
+                    closestDist = dist;
+                    closestBall = ball;
+                }
+            }
+        }
+
+        if (closestBall != null && closestBall.TryAssignHolder(this, startAsFresh: false))
+        {
+            _heldSnowballRef.Value = closestBall.NetworkObject;
+            _netState.Value = PlayerState.RollingSnowball;
+        }
+    }
+
+    [Rpc(SendTo.Server)]
+    private void RequestCreateSnowballRpc()
+    {
+        if (_netState.Value != PlayerState.EmptyHanded || snowballPrefab == null) return;
+
+        Vector3 spawnPos = transform.position + transform.forward * 0.9f + Vector3.up * 0.8f;
+        NetworkObject ballObj = Instantiate(snowballPrefab, spawnPos, Quaternion.identity);
+        ballObj.Spawn();
+
+        if (ballObj.TryGetComponent<Snowball>(out var ball) && ball.TryAssignHolder(this, startAsFresh: true))
+        {
+            _heldSnowballRef.Value = ballObj;
+            _netState.Value = PlayerState.HoldingFreshSnowball;
+        }
+    }
+
+    [Rpc(SendTo.Server)]
+    private void RequestStartRollingRpc()
+    {
+        if (_netState.Value != PlayerState.HoldingFreshSnowball) return;
+
+        if (_heldSnowballRef.Value.TryGet(out NetworkObject ballObj) &&
+            ballObj.TryGetComponent<Snowball>(out var ball))
+        {
+            ball.StartRolling(this);
+            _netState.Value = PlayerState.RollingSnowball;
+        }
+    }
+
+    [Rpc(SendTo.Server)]
+    private void RequestThrowSnowballRpc(Vector3 aimDir)
+    {
+        if (_netState.Value != PlayerState.HoldingFreshSnowball) return;
+
+        if (_heldSnowballRef.Value.TryGet(out NetworkObject ballObj) &&
+            ballObj.TryGetComponent<Snowball>(out var ball))
+        {
+            ball.Throw(this, aimDir, throwForce);
+        }
+
+        _heldSnowballRef.Value = default;
+        _netState.Value = PlayerState.EmptyHanded;
+    }
+
+    // --- EVENT FUNCTIONS ---
+    private void OnHeldSnowballChanged(NetworkObjectReference prev, NetworkObjectReference curr)
+    {
+        // re enable collision with old snowball, ignore collision with newly held snowball
+        ApplyCollisionIgnore(prev, false);
+        ApplyCollisionIgnore(curr, true);
+    }
+
+    private void OnStateChanged(PlayerState previous, PlayerState current)
+    {
+        _waitingForRollTransition = false;
+        if (!IsOwner) return;
+
+        _inputHandler.SetState(current);
+        if (current == PlayerState.HoldingFreshSnowball)
+        {
+            _aimController.BeginAiming(aimMaxRange, FindNearestOtherPlayer());
+        } else
+        {
+            _aimController.StopAiming();
+        }
+    }
+
+    // --- PUBLIC FUNCTIONS ---
+    // to be called usually by server systems (freeze penalty, ring-out, steal power-up, etc)
+    public void ForceReleaseSnowballOnServer()
+    {
+        if (!IsServer) return;
+
+        if (_heldSnowballRef.Value.TryGet(out NetworkObject heldObj) &&
+            heldObj.TryGetComponent<Snowball>(out var heldBall))
+        {
+            heldBall.ReleaseHolder(this);
+        }
+        _heldSnowballRef.Value = default;
+        _netState.Value = PlayerState.EmptyHanded;
+    }
+
+    // --- HELPER FUNCTIONS ---
+    private void ApplyCollisionIgnore(NetworkObjectReference ballRef, bool ignore)
+    {
+        if (_playerCollider == null) return;
+
+        if (ballRef.TryGet(out NetworkObject ballObj) && ballObj.TryGetComponent<Collider>(out var ballCol))
+        {
+            Physics.IgnoreCollision(_playerCollider, ballCol, ignore);
+        }
     }
 
     private void FilterMovementForSnowball(Snowball heldBall, ref Vector3 moveDelta, ref Quaternion nextRot)
@@ -300,5 +420,26 @@ public class PlayerMovement : NetworkBehaviour
                 nextRot = _rb.rotation;
             }
         }
+    }
+
+    private Transform FindNearestOtherPlayer()
+    {
+        PlayerMovement[] players = FindObjectsByType<PlayerMovement>(FindObjectsSortMode.None);
+        Transform closest = null;
+        float closestDist = aimMaxRange;
+
+        foreach (var p in players)
+        {
+            if (p == this) continue;
+
+            float dist = Vector3.Distance(transform.position, p.transform.position);
+            if (dist <= closestDist)
+            {
+                closestDist = dist;
+                closest = p.transform;
+            }
+        }
+
+        return closest;
     }
 }

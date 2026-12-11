@@ -5,19 +5,24 @@ using UnityEngine;
 [RequireComponent(typeof(SphereCollider), typeof(Rigidbody))]
 public class Snowball : NetworkBehaviour
 {
+    private enum HoldMode { None, Fresh, Rolling}
+
     [Header("Size Settings")]
     [SerializeField] private float minSize = 1f;
     [SerializeField] private float maxSize = 5f;
     [SerializeField] private float snowCollectRate = 25f;
     [SerializeField] private float snowToSizeRatio = 0.02f;
 
+    [Header("Fresh / Throw Settings")]
+    [SerializeField] private float freshHoldHeight = 0.8f;
+    [SerializeField] private float freshHoldDistance = 0.9f;
+    [SerializeField] private float throwUpwardBoost = 2.5f;
+
     [Header("Follow Settings")]
     [SerializeField] private float holdDistancePadding = 0.75f; // Extra spacing between player and snowball surface
     [SerializeField] private float followSmoothSpeed = 25f;
     [SerializeField] private LayerMask groundLayers;
-
-    [Header("Snowman Building")]
-    [SerializeField] private NetworkObject snowmanPrefab;
+    private HoldMode _holdMode = HoldMode.None;
 
     [Header("Debug Visualization")]
     [SerializeField] private bool showSnowCheckGizmo = true;
@@ -33,7 +38,10 @@ public class Snowball : NetworkBehaviour
     private Vector3 _lastPosition;
     private bool hasPrintedFull = false;
     private bool isCollectingSnow = false;
-    private bool _consumed = false; // used up in a snowman, waiting to despawn
+    // parameters for visual position
+    private int _lastLocalVisualFrame = -1;
+    private Vector3 _lastLocalVisualPos;
+    private Quaternion _localVisualRot;
 
     public float Size => networkSize.Value;
     public bool IsFull => networkSize.Value >= maxSize;
@@ -68,14 +76,23 @@ public class Snowball : NetworkBehaviour
         networkSize.OnValueChanged -= OnSizeChanged;
     }
 
-    public bool TryAssignHolder(PlayerMovement player)
+    public bool TryAssignHolder(PlayerMovement player, bool startAsFresh = false)
     {
         if (!IsServer || _holder != null || player == null) return false;
 
         _holder = player;
+        _holdMode = startAsFresh ? HoldMode.Fresh : HoldMode.Rolling;
         _lastPosition = transform.position;
 
         return true;
+    }
+
+    public void StartRolling(PlayerMovement player)
+    {
+        if (!IsServer || _holder != player) return;
+
+        _holdMode = HoldMode.Rolling;
+        _lastPosition = transform.position;
     }
 
     public void ReleaseHolder(PlayerMovement player)
@@ -83,6 +100,7 @@ public class Snowball : NetworkBehaviour
         if (!IsServer || _holder != player) return;
 
         _holder = null;
+        _holdMode = HoldMode.None;
         isCollectingSnow = false;
         if (_rb != null)
         {
@@ -90,6 +108,31 @@ public class Snowball : NetworkBehaviour
             _rb.angularVelocity = Vector3.zero;
         }
         _lastPosition = transform.position;
+    }
+
+    public void Throw(PlayerMovement player, Vector3 flatDirection, float throwForce)
+    {
+        if (!IsServer || _holder != player) return;
+
+        Vector3 dir = new Vector3(flatDirection.x, 0f, flatDirection.z).normalized;
+        if (dir.sqrMagnitude < 0.001f) dir = player.transform.forward;
+
+        float radius = networkSize.Value * 0.5f;
+        Vector3 launchPos = player.transform.position + dir * (radius + holdDistancePadding);
+        launchPos.y = player.transform.position.y + freshHoldHeight;
+
+        _holder = null;
+        _holdMode = HoldMode.None;
+        isCollectingSnow = false;
+
+        // throw
+        if (_rb != null)
+        {
+            _rb.position = launchPos;
+            _rb.linearVelocity = dir * throwForce + Vector3.up * throwUpwardBoost;
+            _rb.angularVelocity = Vector3.zero;
+        }
+        _lastPosition = launchPos;
     }
 
     private void FixedUpdate()
@@ -102,12 +145,26 @@ public class Snowball : NetworkBehaviour
             return;
         }
 
+        // if new snowball, hold it at hand height while the player aims
+        if (_holdMode == HoldMode.Fresh)
+        {
+            Vector3 freshPos = _holder.transform.position + _holder.transform.forward * freshHoldDistance;
+            freshPos.y = _holder.transform.position.y + freshHoldHeight;
+
+            _rb.MovePosition(Vector3.Lerp(_rb.position, freshPos, followSmoothSpeed * Time.fixedDeltaTime));
+            _rb.linearVelocity = Vector3.zero;
+            _lastPosition = freshPos;
+            isCollectingSnow = false;
+            return;
+        }
+
         // Position snowball directly in front of player (scales out as the ball grows)
         float radius = networkSize.Value * 0.5f;
         float distanceInFront = radius + holdDistancePadding;
 
         Vector3 targetPos = _holder.transform.position + (_holder.transform.forward * distanceInFront);
-        targetPos.y = GetGroundY(targetPos, radius) + radius + 0.005f;   // rest on the ground plane at y = 0
+        float refY = Mathf.Max(_rb.position.y, _holder.transform.position.y);
+        targetPos.y = GetGroundY(targetPos, radius, refY) + radius + 0.005f;
         //Debug.Log($"Ball moved to y={targetPos.y} (ground at {GetGroundY(targetPos, radius)} + radius {radius})");
 
         Vector3 nextPos = Vector3.Lerp(_rb.position, targetPos, followSmoothSpeed * Time.fixedDeltaTime);
@@ -191,11 +248,61 @@ public class Snowball : NetworkBehaviour
         transform.localScale = Vector3.one * currentSize;
     }
 
-    // --- HELPER FUNCTIONS ---
-    private float GetGroundY(Vector3 xzPos, float radius)
+    /// <summary>
+    /// Client-only visual prediction so the holding player doesn't see round-trip lag.
+    /// </summary>
+    /// <param name="holder"></param>
+    /// <param name="isFresh"></param>
+    public void UpdateLocalHolderVisual(Transform holder, bool isFresh)
     {
-        float startY = Mathf.Max(_rb.position.y, _holder != null ? _holder.transform.position.y : _rb.position.y) + radius + 5f;
-        Vector3 rayOrigin = new Vector3(xzPos.x, _rb.position.y + radius, xzPos.z);
+        if (IsServer || holder == null) return;
+
+        bool justStarted = Time.frameCount - _lastLocalVisualFrame > 1;
+        _lastLocalVisualFrame = Time.frameCount;
+
+        if (isFresh)
+        {
+            Vector3 freshPos = holder.position + holder.forward * freshHoldDistance;
+            freshPos.y = holder.position.y + freshHoldHeight;
+            transform.position = freshPos;
+            _lastLocalVisualPos = freshPos;
+            _localVisualRot = transform.rotation;
+            return;
+        }
+
+        float radius = networkSize.Value * 0.5f;
+        float distanceInFront = radius + holdDistancePadding;
+        Vector3 targetPos = holder.position + holder.forward * distanceInFront;
+        targetPos.y = GetGroundY(targetPos, radius, holder.position.y) + radius + 0.005f;
+
+        if (justStarted)
+        {
+            _lastLocalVisualPos = targetPos;
+            _localVisualRot = transform.rotation;
+        }
+
+        Vector3 displacement = targetPos - _lastLocalVisualPos;
+        displacement.y = 0f;
+
+        float distanceMoved = displacement.magnitude;
+        if (distanceMoved > 0.002f)
+        {
+            Vector3 rollAxis = Vector3.Cross(Vector3.up, displacement.normalized);
+            float angleDegrees = (distanceMoved / Mathf.Max(0.1f, radius)) * Mathf.Rad2Deg;
+            _localVisualRot = Quaternion.AngleAxis(angleDegrees, rollAxis) * _localVisualRot;
+        }
+
+        transform.position = targetPos;
+        transform.rotation = _localVisualRot;
+        _lastLocalVisualPos = targetPos;
+    }
+
+    // --- HELPER FUNCTIONS ---
+    private float GetGroundY(Vector3 xzPos, float radius, float referenceY)
+    {
+        //float startY = Mathf.Max(_rb.position.y, _holder != null ? _holder.transform.position.y : _rb.position.y) + radius + 5f;
+        float startY = referenceY + radius + 5f;
+        Vector3 rayOrigin = new Vector3(xzPos.x, startY, xzPos.z);
 
         if (Physics.Raycast(rayOrigin, Vector3.down, out RaycastHit hit, 30f, groundLayers, QueryTriggerInteraction.Ignore))
         {
@@ -203,26 +310,7 @@ public class Snowball : NetworkBehaviour
         }
 
         // fallback for no ground underneath (water or hole)
-        return _rb.position.y - radius;
-
-        // RaycastHit[] hits = Physics.RaycastAll(rayOrigin, Vector3.down, radius * 2f + 3f, ~0, QueryTriggerInteraction.Ignore);
-
-        // float highestGroundY = float.MinValue;
-        // Collider highestCollider = null;
-        // foreach (var hit in hits)
-        // {
-        //     if (hit.collider.gameObject == gameObject) continue;
-        //     if (_holder != null && hit.collider.gameObject == _holder.gameObject) continue;
-
-        //     if (hit.point.y > highestGroundY)
-        //     {
-        //         highestGroundY = hit.point.y;
-        //         highestCollider = hit.collider;
-        //     }
-        // }
-
-        // Debug.Log("Highest ground point: " + highestGroundY + " (" + (highestCollider != null ? highestCollider.name : null) + ")");
-        // return highestGroundY > float.MinValue ? highestGroundY : _rb.position.y - radius;
+        return referenceY - radius;
     }
 
     private void OnDrawGizmos()
@@ -233,64 +321,4 @@ public class Snowball : NetworkBehaviour
         Vector3 groundPoint = transform.position - Vector3.up * (transform.localScale.y * 0.5f);
         Gizmos.DrawWireSphere(groundPoint, 0.35f);
     }
-
-    // DEPRECATED v
-
-    // private void OnCollisionStay(Collision collision)
-    // {
-    //     if (!IsServer || _holder != null) return;
-
-    //     if (collision.gameObject.TryGetComponent<PlayerMovement>(out var player) && player.IsRollingSnowball)
-    //     {
-    //         if (!IsPlayerAlreadyHoldingAnotherBall(player))
-    //         {
-    //             _holder = player;
-    //             _lastPosition = transform.position;
-    //         }
-    //     }
-    // }
-
-    // private void TryFindNearbyGrabber()
-    // {
-    //     float radius = networkSize.Value * 0.5f;
-    //     Collider[] hits = Physics.OverlapSphere(transform.position, radius + grabRange);
-
-    //     float closestDist = float.MaxValue;
-    //     PlayerMovement bestPlayer = null;
-
-    //     foreach (var hit in hits)
-    //     {
-    //         if (hit.TryGetComponent<PlayerMovement>(out var player) && player.IsRollingSnowball)
-    //         {
-    //             // Make sure this player isn't already holding a different snowball
-    //             if (IsPlayerAlreadyHoldingAnotherBall(player)) continue;
-
-    //             float dist = Vector3.Distance(transform.position, player.transform.position);
-    //             if (dist < closestDist)
-    //             {
-    //                 closestDist = dist;
-    //                 bestPlayer = player;
-    //             }
-    //         }
-    //     }
-
-    //     if (bestPlayer != null)
-    //     {
-    //         _holder = bestPlayer;
-    //         _lastPosition = transform.position;
-    //     }
-    // }
-
-    // private bool IsPlayerAlreadyHoldingAnotherBall(PlayerMovement player)
-    // {
-    //     Snowball[] allBalls = FindObjectsByType<Snowball>(FindObjectsSortMode.None);
-    //     foreach (var ball in allBalls)
-    //     {
-    //         if (ball != this && ball._holder == player)
-    //         {
-    //             return true;
-    //         }
-    //     }
-    //     return false;
-    // }
 }

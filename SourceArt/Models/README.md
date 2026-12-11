@@ -50,3 +50,28 @@ All are URP Lit, smoothness about 0.2, tiling 1,1 (the repeats are baked into th
 | `Stick` | none | `#7A4E2D` | none |
 
 Textures: wrap mode Repeat, mipmaps on. Player colours: red `#C9463D`, blue `#3E5BA9`, green `#4E9A5B`, yellow `#E8B63A`.
+
+## Props
+
+Scenery and gameplay props live in `props/`, in three groups: `gameplay/` (slalom poles, geyser vent, ice hole, pickups and their base),
+`landmarks/` (igloo, campfire, log seat, ice fishing, snow fort) and `nature/` (rocks, ice floes, jetty, rowing boat, sled, skis, signpost).
+Each group has a `*_common.py` with the shared helpers, one `build_*.py` per model, and a `build_lineup*.py` that renders the line-up image.
+
+Unlike the player, props are built at game size (1 Blender unit is 1 Unity unit), so they are imported at Scale Factor 1 and prefabs stay at scale 1.
+
+Rebuild one model from its group folder, for example:
+
+```bash
+blender -b --factory-startup -P props/nature/build_rocks.py
+```
+
+Each script writes its `.blend`, its `.fbx` and a few `preview-*.png` renders next to itself.
+Copy the FBX over the project one with the same name, so the `.meta` file and import settings stay:
+
+| Generated file | Goes to |
+|---|---|
+| `props/gameplay/*.fbx` | `Assets/_Project/Art/Models/Props/Gameplay/` |
+| `props/landmarks/*.fbx` | `Assets/_Project/Art/Models/Props/Landmarks/` |
+| `props/nature/*.fbx` | `Assets/_Project/Art/Models/Props/Nature/` |
+
+Prefabs are in `Assets/_Project/Prefabs/Props/`, an empty root with the model nested inside, so the art can be swapped without touching colliders.
