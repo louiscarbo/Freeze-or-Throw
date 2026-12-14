@@ -343,6 +343,18 @@ public class PlayerMovement : NetworkBehaviour
         _netState.Value = PlayerState.EmptyHanded;
     }
 
+    // Puts a free snowball in this player's hands, rolling it whatever its size (e.g. one stolen with the
+    // scarf). Only with empty hands; returns false if the player can't take it.
+    public bool TryGiveSnowballOnServer(Snowball ball)
+    {
+        if (!IsServer || ball == null || _netState.Value != PlayerState.EmptyHanded) return false;
+        if (!ball.TryAssignHolder(this, startAsFresh: false)) return false;
+
+        _heldSnowballRef.Value = ball.NetworkObject;
+        _netState.Value = PlayerState.RollingSnowball;
+        return true;
+    }
+
     // --- HELPER FUNCTIONS ---
     private void ApplyCollisionIgnore(NetworkObjectReference ballRef, bool ignore)
     {

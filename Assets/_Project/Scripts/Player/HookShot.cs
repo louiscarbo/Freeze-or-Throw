@@ -17,7 +17,11 @@ using UnityEngine;
 //   along the swing. The cooldown starts when the player lets go. While swinging the player passes
 //   through obstacles and poles (not the ground), until clear of them after letting go, and keeps the
 //   height they latched on at, so swinging out over the edge doesn't fall (letting go there does).
-// Stealing a snowball and knocking players back come in the next steps.
+// - A snowball another player holds (rolling or fresh) on or near the line: when the scarf reaches it,
+//   the holder drops it, the scarf drags it back (through obstacles) and the shooter ends up rolling it,
+//   whatever its size. Touching only the player steals nothing. If the ball has moved away by the time
+//   the scarf arrives, it misses. If the shooter's hands are full when it arrives, the ball is left there.
+// Knocking players back comes in a next step.
 //
 // Visual: a knit ribbon leaves the ScarfAnchor (where the tail joins the scarf wrap), with a copy of the
 // scarf tail riding at its tip. The real tail is hidden while the scarf is out. The ribbon uses the
@@ -40,6 +44,10 @@ public class HookShot : NetworkBehaviour
     [Header("Poles")]
     [SerializeField] LayerMask poleLayers = 1 << 6;    // GrapplePoint
     [SerializeField] float poleForgiveness = 0.6f;     // a shot passing this close to a pole still latches on
+
+    [Header("Stealing")]
+    [SerializeField] float ballForgiveness = 0.5f;     // a shot passing this close to a held ball still grabs it
+    [SerializeField] float stealMissDistance = 1f;     // how far the ball may move while the scarf flies to it
 
     [Header("Swing (from Onur's GrappleHook)")]
     [SerializeField] float targetOrbitSpeed = 16f;     // peak swing speed, metres per second
@@ -98,6 +106,20 @@ public class HookShot : NetworkBehaviour
         new ShotState { FireTime = double.MinValue / 2, ReleaseTime = double.MinValue / 2 },
         NetworkVariableReadPermission.Everyone,
         NetworkVariableWritePermission.Server);
+
+    // The stolen ball while the scarf drags it back, so every machine draws the scarf holding it.
+    readonly NetworkVariable<NetworkObjectReference> _reeledBall = new NetworkVariable<NetworkObjectReference>(
+        default,
+        NetworkVariableReadPermission.Everyone,
+        NetworkVariableWritePermission.Server);
+
+    // Steal state, host only.
+    Snowball _stealTarget;              // the ball the scarf is flying to
+    PlayerMovement _stealVictim;        // who held it when the shot was fired
+    Snowball _reelBall;                 // the ball being dragged back
+    Rigidbody _reelBody;
+    bool _reelBodyWasKinematic;
+    Vector3 _reelFrom;
 
     PlayerMovement _movement;
     PlayerInputHandler _inputHandler;
@@ -188,6 +210,7 @@ public class HookShot : NetworkBehaviour
             _inputHandler.OnHookPressed -= HandleHookPressed;
             _inputHandler.OnHookReleased -= HandleHookReleased;
         }
+        if (IsServer) EndReel(giveToShooter: false);
         StopSwing();
         SetPassThrough(false);
         SetScarfOut(false);
@@ -233,7 +256,9 @@ public class HookShot : NetworkBehaviour
     // --- OWNER SWING ---
     void FixedUpdate()
     {
-        if (!IsOwner || !IsSpawned) return;
+        if (!IsSpawned) return;
+        if (IsServer) ServerFixedUpdate();
+        if (!IsOwner) return;
 
         ShotState shot = _shot.Value;
         bool attached = shot.OnPole && shot.ReleaseTime == NotReleased &&
@@ -393,13 +418,107 @@ public class HookShot : NetworkBehaviour
             ReleaseTime = NotReleased,
         };
 
+        _stealTarget = null;
+        _stealVictim = null;
         if (TryFindPole(origin, direction, stopDistance, out Vector3 poleAnchor))
         {
             shot.OnPole = true;
             shot.Target = poleAnchor;
         }
+        else if (TryFindHeldBall(origin, direction, stopDistance, out Snowball ball, out Vector3 grabPoint))
+        {
+            // The steal itself happens when the scarf gets there, if the ball is still there.
+            shot.Target = grabPoint;
+            _stealTarget = ball;
+            _stealVictim = ball.Holder;
+        }
 
         _shot.Value = shot;
+    }
+
+    void ServerFixedUpdate()
+    {
+        ShotState shot = _shot.Value;
+        if (_stealTarget != null && Now >= shot.FireTime + TravelTime(shot)) TrySteal(shot);
+        if (_reelBall != null) Reel(shot);
+    }
+
+    // The scarf has reached the ball: take it from its holder if they still have it and haven't moved away.
+    void TrySteal(ShotState shot)
+    {
+        Snowball ball = _stealTarget;
+        PlayerMovement victim = _stealVictim;
+        _stealTarget = null;
+        _stealVictim = null;
+
+        if (ball == null || !ball.IsSpawned || ball.IsConsumed || victim == null || ball.Holder != victim) return;
+
+        Vector3 offset = ball.transform.position - shot.Target;
+        offset.y = 0f;
+        if (offset.magnitude > ball.Size * 0.5f + stealMissDistance) return;
+
+        victim.ForceReleaseSnowballOnServer();
+
+        // Dragged by hand along the scarf: kinematic, so it goes through obstacles instead of catching on them.
+        _reelBall = ball;
+        _reelFrom = ball.transform.position;
+        _reelBody = ball.GetComponent<Rigidbody>();
+        if (_reelBody != null)
+        {
+            _reelBodyWasKinematic = _reelBody.isKinematic;
+            _reelBody.isKinematic = true;
+        }
+        _reeledBall.Value = ball.NetworkObject;
+    }
+
+    // Drag the stolen ball back with the scarf, to where the shooter holds a ball, then put it in their hands.
+    void Reel(ShotState shot)
+    {
+        Snowball ball = _reelBall;
+        // Gone (made into a snowman) or grabbed by someone else on the way.
+        if (ball == null || !ball.IsSpawned || ball.IsConsumed || ball.IsHeld)
+        {
+            EndReel(giveToShooter: false);
+            return;
+        }
+
+        float phase = Mathf.Clamp01((float)((Now - ReturnStart(shot)) / TravelTime(shot)));
+        Vector3 holdPoint = transform.position + transform.forward * (ball.Size * 0.5f + ball.HoldDistancePadding);
+        holdPoint.y = _reelFrom.y;    // the ball settles on the ground once held
+        Vector3 position = Vector3.Lerp(_reelFrom, holdPoint, phase);
+
+        if (_reelBody != null) _reelBody.MovePosition(position);
+        else ball.transform.position = position;
+
+        if (phase >= 1f) EndReel(giveToShooter: true);
+    }
+
+    void EndReel(bool giveToShooter)
+    {
+        Snowball ball = _reelBall;
+        _reelBall = null;
+
+        if (_reelBody != null)
+        {
+            _reelBody.isKinematic = _reelBodyWasKinematic;
+            if (!_reelBody.isKinematic)
+            {
+                _reelBody.linearVelocity = Vector3.zero;
+                _reelBody.angularVelocity = Vector3.zero;
+            }
+        }
+        _reelBody = null;
+
+        // If the shooter's hands are full by now, the ball just stays where it arrived.
+        if (giveToShooter && ball != null && ball.IsSpawned && !ball.IsHeld && !ball.IsConsumed)
+        {
+            _movement.TryGiveSnowballOnServer(ball);
+        }
+
+        if (IsSpawned && !_reeledBall.Value.Equals(default(NetworkObjectReference)))
+        {
+            _reeledBall.Value = default;
+        }
     }
 
     [Rpc(SendTo.Server)]
@@ -457,6 +576,41 @@ public class HookShot : NetworkBehaviour
         return true;
     }
 
+    // The nearest ball another player holds on or near the shot's path, before it stops. Checked from above
+    // (ignoring height), so small balls rolling below the scarf's height still count.
+    bool TryFindHeldBall(Vector3 origin, Vector3 direction, float distance, out Snowball found, out Vector3 grabPoint)
+    {
+        found = null;
+        grabPoint = default;
+        float closest = float.MaxValue;
+
+        foreach (Snowball ball in FindObjectsByType<Snowball>(FindObjectsSortMode.None))
+        {
+            if (!ball.IsSpawned || !ball.IsHeld || ball.IsConsumed || ball.Holder == _movement) continue;
+
+            float radius = ball.Size * 0.5f;
+            Vector3 toBall = ball.transform.position - origin;
+            toBall.y = 0f;
+            float along = Vector3.Dot(toBall, direction);
+            if (along < 0f || along - radius > distance) continue;
+
+            float sideways = (toBall - direction * along).magnitude;
+            if (sideways > radius + ballForgiveness) continue;
+
+            if (along < closest)
+            {
+                closest = along;
+                found = ball;
+            }
+        }
+
+        if (found == null) return false;
+
+        // The scarf grabs the side of the ball facing the shooter.
+        grabPoint = found.transform.position - direction * (found.Size * 0.5f);
+        return true;
+    }
+
     // --- VISUAL (every machine) ---
     void LateUpdate()
     {
@@ -491,6 +645,15 @@ public class HookShot : NetworkBehaviour
         {
             end = shot.Target;                           // holding the pole
             slack = 0f;
+        }
+        else if (_reeledBall.Value.TryGet(out NetworkObject reeled))
+        {
+            // Dragging a stolen ball: the end holds on to the side of the ball facing the player.
+            Vector3 ballCentre = reeled.transform.position;
+            Vector3 toAnchor = start - ballCentre;
+            float radius = reeled.transform.lossyScale.x * 0.5f;
+            end = toAnchor.sqrMagnitude > 0.0001f ? ballCentre + toAnchor.normalized * radius : ballCentre;
+            slack = 0.15f;                               // taut, pulling something heavy
         }
         else
         {
