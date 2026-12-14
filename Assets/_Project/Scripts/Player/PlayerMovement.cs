@@ -123,6 +123,7 @@ public class PlayerMovement : NetworkBehaviour
 
         // Yield movement control while swinging on a grapple pole
         if (TryGetComponent<GrappleHook>(out var grapple) && grapple.IsSwinging) return;
+        if (TryGetComponent<HookShot>(out var hookShot) && hookShot.IsSwinging) return;
 
         // player looking at aim position and start rolling logic
         if (IsHoldingFreshSnowball)
