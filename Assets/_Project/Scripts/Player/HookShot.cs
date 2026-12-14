@@ -64,6 +64,9 @@ public class HookShot : NetworkBehaviour
     [SerializeField] MeshRenderer scarfTail;           // PlayerVisual/ScarfTail, hidden while the scarf is out
     [SerializeField] Vector3 fallbackOriginOffset = new Vector3(0f, 0.3f, 0f); // if no anchor is set
 
+    [Header("HUD")]
+    [SerializeField] Sprite cooldownIcon;              // shown in the middle of the cooldown donut (top left)
+
     [Header("Walk animation")]
     [SerializeField] float walkSpeedLimit = 7f;        // after letting go, the walk animation stays paused until
                                                        // the player slows below this (metres per second)
@@ -153,6 +156,7 @@ public class HookShot : NetworkBehaviour
     MaterialPropertyBlock _colourBlock;
     Vector3[] _points;
     bool _scarfOut;
+    HookCooldownDisplay _cooldownDisplay;   // owner only
 
     double Now => NetworkManager != null ? NetworkManager.ServerTime.Time : 0d;
     bool HandsFree => !_movement.IsRollingSnowball && !_movement.IsHoldingFreshSnowball;
@@ -165,7 +169,9 @@ public class HookShot : NetworkBehaviour
     // The player swings while a pole shot has arrived and hasn't been let go yet. PlayerMovement yields to it.
     public bool IsSwinging => _swinging;
 
-    // For a future HUD cooldown display.
+    public float Cooldown => cooldown;
+
+    // Seconds until the next shot; the full cooldown while hanging from a pole (it starts on letting go).
     public float CooldownRemaining
     {
         get
@@ -200,6 +206,7 @@ public class HookShot : NetworkBehaviour
         {
             _inputHandler.OnHookPressed += HandleHookPressed;
             _inputHandler.OnHookReleased += HandleHookReleased;
+            _cooldownDisplay = HookCooldownDisplay.Create(this, cooldownIcon);
         }
     }
 
@@ -209,6 +216,7 @@ public class HookShot : NetworkBehaviour
         {
             _inputHandler.OnHookPressed -= HandleHookPressed;
             _inputHandler.OnHookReleased -= HandleHookReleased;
+            if (_cooldownDisplay != null) Destroy(_cooldownDisplay.gameObject);
         }
         if (IsServer) EndReel(giveToShooter: false);
         StopSwing();

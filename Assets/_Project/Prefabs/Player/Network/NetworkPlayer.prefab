@@ -228,15 +228,34 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::HookShot
   ShowTopMostFoldoutHeaderGroup: 1
   maxRange: 12
+  minRange: 1.5
   hookSpeed: 30
   cooldown: 7
   stopLayers:
     serializedVersion: 2
     m_Bits: 4294967295
   maxOriginMismatch: 2
+  poleLayers:
+    serializedVersion: 2
+    m_Bits: 64
+  poleForgiveness: 0.6
+  ballForgiveness: 0.5
+  stealMissDistance: 1
+  targetOrbitSpeed: 16
+  orbitAcceleration: 38
+  radiusPullSpeed: 6
+  minOrbitRadius: 2.8
+  releaseBoostMultiplier: 1.35
+  maxSwingTime: 4
+  swingPassThroughLayers:
+    serializedVersion: 2
+    m_Bits: 320
   scarfAnchor: {fileID: 6434814167728272321}
   scarfTail: {fileID: 8946441404849948798}
   fallbackOriginOffset: {x: 0, y: 0.3, z: 0}
+  cooldownIcon: {fileID: 21300000, guid: 4985e57c3c50742c88350b19ae6910ef, type: 3}
+  walkSpeedLimit: 7
+  maxPauseAfterLetGo: 1.5
   ribbonWidth: 0.2
   knitTileLength: 0.15
   ribbonPoints: 20
