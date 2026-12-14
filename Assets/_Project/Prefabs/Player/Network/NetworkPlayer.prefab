@@ -17,6 +17,7 @@ GameObject:
   - component: {fileID: 7054009965021808737}
   - component: {fileID: 6909368867511583329}
   - component: {fileID: 2594028673460631739}
+  - component: {fileID: 2729608641613492148}
   m_Layer: 0
   m_Name: NetworkPlayer
   m_TagString: Untagged
@@ -262,6 +263,24 @@ MonoBehaviour:
   waveAmplitude: 0.3
   waveCount: 2
   waveSpeed: 14
+--- !u!114 &2729608641613492148
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5246187371531687170}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8cc7c523e58213c409a87f3c4bf1f139, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerDrowning
+  ShowTopMostFoldoutHeaderGroup: 1
+  sinkDepth: 1.5
+  sinkTime: 1
+  respawnDelay: 2
+  fallLimit: 5
+  visual: {fileID: 0}
 --- !u!1 &7533178528948036657
 GameObject:
   m_ObjectHideFlags: 0

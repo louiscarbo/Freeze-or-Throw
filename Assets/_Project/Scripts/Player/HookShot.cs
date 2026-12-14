@@ -125,6 +125,7 @@ public class HookShot : NetworkBehaviour
     Vector3 _reelFrom;
 
     PlayerMovement _movement;
+    PlayerDrowning _drowning;
     PlayerInputHandler _inputHandler;
     PlayerAimController _aimController;
     Rigidbody _rb;
@@ -183,11 +184,14 @@ public class HookShot : NetworkBehaviour
         }
     }
 
-    public bool CanFire => IsSpawned && HandsFree && CooldownRemaining <= 0f;
+    public bool CanFire => IsSpawned && HandsFree && !Drowning && CooldownRemaining <= 0f;
+
+    bool Drowning => _drowning != null && _drowning.IsDrowning;
 
     void Awake()
     {
         _movement = GetComponent<PlayerMovement>();
+        _drowning = GetComponent<PlayerDrowning>();
         _inputHandler = GetComponent<PlayerInputHandler>();
         _aimController = GetComponent<PlayerAimController>();
         _rb = GetComponent<Rigidbody>();
@@ -517,8 +521,8 @@ public class HookShot : NetworkBehaviour
         }
         _reelBody = null;
 
-        // If the shooter's hands are full by now, the ball just stays where it arrived.
-        if (giveToShooter && ball != null && ball.IsSpawned && !ball.IsHeld && !ball.IsConsumed)
+        // If the shooter's hands are full by now (or they fell in the water), the ball just stays where it arrived.
+        if (giveToShooter && !Drowning && ball != null && ball.IsSpawned && !ball.IsHeld && !ball.IsConsumed)
         {
             _movement.TryGiveSnowballOnServer(ball);
         }
