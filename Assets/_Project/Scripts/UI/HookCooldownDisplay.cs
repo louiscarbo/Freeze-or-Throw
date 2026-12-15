@@ -24,6 +24,9 @@ public class HookCooldownDisplay : MonoBehaviour
     static readonly Color IconWaitingColour = new Color(1f, 1f, 1f, 0.35f);
 
     HookShot _hook;
+    Canvas _canvas;
+    FreezeOrThrow.Core.MatchState _match;   // hidden once the match is over (rankings screen)
+    float _nextMatchSearch;
     RectTransform _donut;
     Image _fill;
     Image _icon;
@@ -41,9 +44,9 @@ public class HookCooldownDisplay : MonoBehaviour
 
     void Build(Sprite iconSprite)
     {
-        var canvas = gameObject.AddComponent<Canvas>();
-        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        canvas.sortingOrder = 10;
+        _canvas = gameObject.AddComponent<Canvas>();
+        _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        _canvas.sortingOrder = 10;
         var scaler = gameObject.AddComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;   // same scaling as the rest of the UI
         scaler.referenceResolution = new Vector2(1512f, 982f);
@@ -82,6 +85,16 @@ public class HookCooldownDisplay : MonoBehaviour
             Destroy(gameObject);
             return;
         }
+
+        // No donut on the final screen. Scenes without a match (sandboxes) always show it.
+        if (_match == null && Time.unscaledTime >= _nextMatchSearch)
+        {
+            _nextMatchSearch = Time.unscaledTime + 1f;
+            _match = FindFirstObjectByType<FreezeOrThrow.Core.MatchState>();
+        }
+        bool matchOver = _match != null && _match.HasEnded;
+        if (_canvas.enabled == matchOver) _canvas.enabled = !matchOver;
+        if (matchOver) return;
 
         float cooldown = Mathf.Max(0.01f, _hook.Cooldown);
         float remaining = _hook.CooldownRemaining;
