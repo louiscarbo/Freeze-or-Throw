@@ -27,9 +27,16 @@ public class PlayerMovement : NetworkBehaviour
 
     [Header("Snowball Create & Throw")]
     public NetworkObject snowballPrefab;
-    public float throwForce = 16f;
+    public float throwHorizontalSpeed = 14f; // controls arc speed (higher = flatter/faster, lower = higher lob)
     public float aimMaxRange = 12f;
+    public float createCooldown = 1.0f;
 
+    [Header("Stun")]
+    [SerializeField] private GameObject stunVisual; // Optional: translucent blue ice cube child on the Player prefab
+
+
+    private float _stunTimer;
+    private float _nextCreateTime;
     private PlayerAimController _aimController;
     private bool _waitingForRollTransition;
 
@@ -57,9 +64,16 @@ public class PlayerMovement : NetworkBehaviour
         NetworkVariableWritePermission.Server
     );
 
+    private readonly NetworkVariable<bool> _netIsStunned = new NetworkVariable<bool>(
+        false,
+        NetworkVariableReadPermission.Everyone,
+        NetworkVariableWritePermission.Server
+    );
+
     //public bool IsRollingSnowball => _heldSnowballRef.Value.TryGet(out _);
     public bool IsRollingSnowball => _netState.Value == PlayerState.RollingSnowball;
     public bool IsHoldingFreshSnowball => _netState.Value == PlayerState.HoldingFreshSnowball;
+    public bool IsStunned => _netIsStunned.Value;
 
 
     private void Awake()
@@ -93,6 +107,9 @@ public class PlayerMovement : NetworkBehaviour
 
         _heldSnowballRef.OnValueChanged += OnHeldSnowballChanged;
         _netState.OnValueChanged += OnStateChanged;
+        _netIsStunned.OnValueChanged += OnStunChanged;
+
+        if (stunVisual != null) stunVisual.SetActive(_netIsStunned.Value);
 
         // apply collision ignore if this player was already holding a ball when we spawned
         ApplyCollisionIgnore(_heldSnowballRef.Value, true);
@@ -102,6 +119,7 @@ public class PlayerMovement : NetworkBehaviour
     {
         _heldSnowballRef.OnValueChanged -= OnHeldSnowballChanged;
         _netState.OnValueChanged -= OnStateChanged;
+        _netIsStunned.OnValueChanged -= OnStunChanged;
 
         if (IsOwner)
         {
@@ -116,10 +134,22 @@ public class PlayerMovement : NetworkBehaviour
             ForceReleaseSnowballOnServer();
         }
     }
+    
+    private void Update()
+    {
+        if (!IsServer || !_netIsStunned.Value) return;
+
+        _stunTimer -= Time.deltaTime;
+        if (_stunTimer <= 0f)
+        {
+            _stunTimer = 0f;
+            _netIsStunned.Value = false;
+        }
+    }
 
     private void FixedUpdate()
     {
-        if (!IsOwner) return;
+        if (!IsOwner || IsStunned) return;
 
         // Yield movement control while swinging on a grapple pole
         if (TryGetComponent<GrappleHook>(out var grapple) && grapple.IsSwinging) return;
@@ -192,24 +222,26 @@ public class PlayerMovement : NetworkBehaviour
     // --- HANDLER FUNCTIONS ---
     private void HandleGrabDropPressed()
     {
-        if (!IsOwner) return;
+        if (!IsOwner || IsStunned) return;
         RequestGrabOrDropRpc();
     }
 
     private void HandleCreatePressed()
     {
-        if (!IsOwner || _netState.Value != PlayerState.EmptyHanded) return;
+        if (!IsOwner || IsStunned || _netState.Value != PlayerState.EmptyHanded) return;
         RequestCreateSnowballRpc();
     }
 
     private void HandlePushThrowPressed()
     {
-        if (!IsOwner) return;
+        if (!IsOwner || IsStunned) return;
 
         if (_netState.Value == PlayerState.HoldingFreshSnowball)
         {
-            Vector3 dir = _aimController != null ? _aimController.AimDirection : transform.forward;
-            RequestThrowSnowballRpc(dir);
+            Vector3 targetPoint = _aimController != null
+                ? _aimController.AimPoint
+                : transform.position + transform.forward * 6f;
+            RequestThrowSnowballRpc(targetPoint);
         }
         //TODO: Else Push (while EmptyHanded) or ThrowForward (while RollingSnowball)
     }
@@ -218,6 +250,8 @@ public class PlayerMovement : NetworkBehaviour
     [Rpc(SendTo.Server)]
     private void RequestGrabOrDropRpc()
     {
+        if (IsStunned) return;
+
         // if already holding snowball, cancel (if fresh) or drop (if rolling)
         if (_heldSnowballRef.Value.TryGet(out NetworkObject heldObj))
         {
@@ -263,7 +297,10 @@ public class PlayerMovement : NetworkBehaviour
     [Rpc(SendTo.Server)]
     private void RequestCreateSnowballRpc()
     {
-        if (_netState.Value != PlayerState.EmptyHanded || snowballPrefab == null) return;
+        if (IsStunned || _netState.Value != PlayerState.EmptyHanded || snowballPrefab == null) return;
+        if (Time.time < _nextCreateTime) return;
+
+        _nextCreateTime = Time.time + createCooldown;
 
         Vector3 spawnPos = transform.position + transform.forward * 0.9f + Vector3.up * 0.8f;
         NetworkObject ballObj = Instantiate(snowballPrefab, spawnPos, Quaternion.identity);
@@ -290,14 +327,14 @@ public class PlayerMovement : NetworkBehaviour
     }
 
     [Rpc(SendTo.Server)]
-    private void RequestThrowSnowballRpc(Vector3 aimDir)
+    private void RequestThrowSnowballRpc(Vector3 targetPoint)
     {
-        if (_netState.Value != PlayerState.HoldingFreshSnowball) return;
+        if (IsStunned || _netState.Value != PlayerState.HoldingFreshSnowball) return;
 
         if (_heldSnowballRef.Value.TryGet(out NetworkObject ballObj) &&
             ballObj.TryGetComponent<Snowball>(out var ball))
         {
-            ball.Throw(this, aimDir, throwForce);
+            ball.ThrowToPoint(this, targetPoint, throwHorizontalSpeed);
         }
 
         _heldSnowballRef.Value = default;
@@ -327,6 +364,19 @@ public class PlayerMovement : NetworkBehaviour
         }
     }
 
+    private void OnStunChanged(bool previous, bool current)
+    {
+        if (stunVisual != null)
+        {
+            stunVisual.SetActive(current);
+        }
+
+        if (IsOwner && current && _aimController != null)
+        {
+            _aimController.StopAiming();
+        }
+    }
+
     // --- PUBLIC FUNCTIONS ---
     // to be called usually by server systems (freeze penalty, ring-out, steal power-up, etc)
     public void ForceReleaseSnowballOnServer()
@@ -340,6 +390,19 @@ public class PlayerMovement : NetworkBehaviour
         }
         _heldSnowballRef.Value = default;
         _netState.Value = PlayerState.EmptyHanded;
+    }
+    
+    /// <summary>
+    /// Universal server-side stun usable by thrown snowballs, freeze penalty, bombs, etc.
+    /// </summary>
+    /// <param name="duration"></param>
+    public void ApplyStunOnServer(float duration)
+    {
+        if (!IsServer || duration <= 0f) return;
+
+        ForceReleaseSnowballOnServer();
+        _stunTimer = Mathf.Max(_stunTimer, duration);
+        _netIsStunned.Value = true;
     }
 
     // --- HELPER FUNCTIONS ---

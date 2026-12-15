@@ -15,8 +15,14 @@ public class Snowball : NetworkBehaviour
 
     [Header("Fresh / Throw Settings")]
     [SerializeField] private float freshHoldHeight = 0.8f;
-    [SerializeField] private float freshHoldDistance = 0.9f;
-    [SerializeField] private float throwUpwardBoost = 2.5f;
+    [SerializeField] private float freshHoldDistance = 0.9f;[SerializeField] private float minFlightTime = 0.22f;
+    [SerializeField] private float maxFlightTime = 0.65f;
+    [SerializeField] private float throwStunDuration = 2.0f;
+    [SerializeField] private float maxThrownLifetime = 3.0f;
+
+    private bool _isThrown = false;
+    private PlayerMovement _thrower;
+    private float _thrownTimer = 0f;
 
     [Header("Follow Settings")]
     [SerializeField] private float holdDistancePadding = 0.75f; // Extra spacing between player and snowball surface
@@ -82,7 +88,7 @@ public class Snowball : NetworkBehaviour
 
     public bool TryAssignHolder(PlayerMovement player, bool startAsFresh = false)
     {
-        if (!IsServer || _holder != null || _consumed || player == null) return false;
+        if (!IsServer || _holder != null || _consumed || _isThrown || player == null) return false;
 
         _holder = player;
         _holdMode = startAsFresh ? HoldMode.Fresh : HoldMode.Rolling;
@@ -114,6 +120,8 @@ public class Snowball : NetworkBehaviour
         _lastPosition = transform.position;
     }
 
+    /* DEPRECATED
+
     public void Throw(PlayerMovement player, Vector3 flatDirection, float throwForce)
     {
         if (!IsServer || _holder != player) return;
@@ -138,10 +146,61 @@ public class Snowball : NetworkBehaviour
         }
         _lastPosition = launchPos;
     }
+    */
+
+    public void ThrowToPoint(PlayerMovement player, Vector3 targetPoint, float horizontalSpeed)
+    {
+        if (!IsServer || _holder != player) return;
+
+        Vector3 flatToTarget = targetPoint - player.transform.position;
+        flatToTarget.y = 0f;
+        Vector3 dir = flatToTarget.sqrMagnitude > 0.001f ? flatToTarget.normalized : player.transform.forward;
+
+        float radius = networkSize.Value * 0.5f;
+        Vector3 launchPos = player.transform.position + dir * (radius + holdDistancePadding);
+        launchPos.y = player.transform.position.y + freshHoldHeight;
+
+        // Calculate ballistic velocity so the snowball arcs cleanly onto targetPoint
+        Vector3 displacement = targetPoint - launchPos;
+        Vector3 flatDisp = new Vector3(displacement.x, 0f, displacement.z);
+        float flightTime = Mathf.Clamp(flatDisp.magnitude / Mathf.Max(1f, horizontalSpeed), minFlightTime, maxFlightTime);
+
+        float gravity = Mathf.Abs(Physics.gravity.y);
+        Vector3 vXZ = flatDisp / flightTime;
+        float vY = (displacement.y + 0.5f * gravity * flightTime * flightTime) / flightTime;
+
+        _holder = null;
+        _holdMode = HoldMode.None;
+        _isThrown = true;
+        _thrower = player;
+        _thrownTimer = 0f;
+        isCollectingSnow = false;
+
+        if (_rb != null)
+        {
+            _rb.useGravity = true;
+            _rb.linearDamping = 0f; // Ensure drag doesn't shorten the arc
+            _rb.position = launchPos;
+            _rb.linearVelocity = vXZ + Vector3.up * vY;
+            _rb.angularVelocity = Vector3.zero;
+        }
+        _lastPosition = launchPos;
+    }
 
     private void FixedUpdate()
     {
         if (!IsServer || _rb == null) return;
+        
+        if (_isThrown)
+        {
+            _thrownTimer += Time.fixedDeltaTime;
+            if (_thrownTimer >= maxThrownLifetime && !_consumed)
+            {
+                _consumed = true;
+                NetworkObject.Despawn(true);
+            }
+            return;
+        }
 
         if (_holder == null)
         {
@@ -222,7 +281,17 @@ public class Snowball : NetworkBehaviour
         if (IsServer) _consumed = true;
     }
 
-    private void OnCollisionEnter(Collision collision) => TryBuildSnowmanWith(collision);
+    private void OnCollisionEnter(Collision collision)
+    {
+        if (IsServer && _isThrown)
+        {
+            HandleThrownCollision(collision);
+            return;
+        }
+
+        TryBuildSnowmanWith(collision);
+    }
+    
     private void OnCollisionStay(Collision collision) => TryBuildSnowmanWith(collision);   // balls may already touch when they become full
 
     private void TryBuildSnowmanWith(Collision collision)
@@ -234,6 +303,22 @@ public class Snowball : NetworkBehaviour
         if (NetworkObjectId > other.NetworkObjectId) return;
 
         SnowmanBuilder.TryBuild(this, other, snowmanPrefab);
+    }
+
+    private void HandleThrownCollision(Collision collision)
+    {
+        if (_consumed) return;
+
+        // Ignore the player who threw it
+        if (collision.gameObject.TryGetComponent<PlayerMovement>(out var hitPlayer))
+        {
+            if (hitPlayer == _thrower) return;
+            hitPlayer.ApplyStunOnServer(throwStunDuration);
+        }
+
+        // Break on any solid hit (player, obstacle, other snowball, or ground)
+        _consumed = true;
+        NetworkObject.Despawn(true);
     }
 
     // --- EVENT FUNCTIONS ---
