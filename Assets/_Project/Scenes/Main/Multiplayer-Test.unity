@@ -7497,6 +7497,7 @@ GameObject:
   - component: {fileID: 519954503}
   - component: {fileID: 519954505}
   - component: {fileID: 519954504}
+  - component: {fileID: 519954506}
   m_Layer: 4
   m_Name: Water
   m_TagString: Untagged
@@ -7577,6 +7578,26 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 519954502}
   m_Mesh: {fileID: 4300000, guid: 9b5c7639879a64dddb01ce3e92de2960, type: 2}
+--- !u!114 &519954506
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 519954502}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e95a11add54525f4d8f5c358b54fdbc8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::WaterZone
+  waterSubmesh: 0
+  iceSubmeshes: 01000000
+  dryAreas:
+  - {fileID: 1401565482}
+  surfaceMargin: 0.3
+  sinkDepth: 1.5
+  sinkTime: 1
+  snowballCheckInterval: 0.1
 --- !u!1001 &522356305
 PrefabInstance:
   m_ObjectHideFlags: 0

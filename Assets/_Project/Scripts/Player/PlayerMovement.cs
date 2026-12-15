@@ -60,6 +60,9 @@ public class PlayerMovement : NetworkBehaviour
     //public bool IsRollingSnowball => _heldSnowballRef.Value.TryGet(out _);
     public bool IsRollingSnowball => _netState.Value == PlayerState.RollingSnowball;
     public bool IsHoldingFreshSnowball => _netState.Value == PlayerState.HoldingFreshSnowball;
+    public Snowball HeldSnowball =>
+        _heldSnowballRef.Value.TryGet(out NetworkObject ballObj) && ballObj.TryGetComponent<Snowball>(out var ball) ? ball : null;
+    private bool IsDrowning => TryGetComponent<PlayerDrowning>(out var drowning) && drowning.IsDrowning;
 
 
     private void Awake()
@@ -123,6 +126,8 @@ public class PlayerMovement : NetworkBehaviour
 
         // Yield movement control while swinging on a grapple pole
         if (TryGetComponent<GrappleHook>(out var grapple) && grapple.IsSwinging) return;
+        if (TryGetComponent<HookShot>(out var hookShot) && hookShot.IsSwinging) return;
+        if (IsDrowning) return;
 
         // player looking at aim position and start rolling logic
         if (IsHoldingFreshSnowball)
@@ -192,13 +197,13 @@ public class PlayerMovement : NetworkBehaviour
     // --- HANDLER FUNCTIONS ---
     private void HandleGrabDropPressed()
     {
-        if (!IsOwner) return;
+        if (!IsOwner || IsDrowning) return;
         RequestGrabOrDropRpc();
     }
 
     private void HandleCreatePressed()
     {
-        if (!IsOwner || _netState.Value != PlayerState.EmptyHanded) return;
+        if (!IsOwner || IsDrowning || _netState.Value != PlayerState.EmptyHanded) return;
         RequestCreateSnowballRpc();
     }
 
@@ -340,6 +345,18 @@ public class PlayerMovement : NetworkBehaviour
         }
         _heldSnowballRef.Value = default;
         _netState.Value = PlayerState.EmptyHanded;
+    }
+
+    // Puts a free snowball in this player's hands, rolling it whatever its size (e.g. one stolen with the
+    // scarf). Only with empty hands; returns false if the player can't take it.
+    public bool TryGiveSnowballOnServer(Snowball ball)
+    {
+        if (!IsServer || ball == null || _netState.Value != PlayerState.EmptyHanded) return false;
+        if (!ball.TryAssignHolder(this, startAsFresh: false)) return false;
+
+        _heldSnowballRef.Value = ball.NetworkObject;
+        _netState.Value = PlayerState.RollingSnowball;
+        return true;
     }
 
     // --- HELPER FUNCTIONS ---

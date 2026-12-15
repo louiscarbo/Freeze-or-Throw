@@ -141,6 +141,16 @@ public partial class @PlayerControls: IInputActionCollection2, IDisposable
                     ""interactions"": """",
                     ""initialStateCheck"": false,
                     ""priority"": 0
+                },
+                {
+                    ""name"": ""Hook"",
+                    ""type"": ""Button"",
+                    ""id"": ""6f1c2e8a-3b47-4d1e-9a52-7c0e5d4b8f13"",
+                    ""expectedControlType"": """",
+                    ""processors"": """",
+                    ""interactions"": """",
+                    ""initialStateCheck"": false,
+                    ""priority"": 0
                 }
             ],
             ""bindings"": [
@@ -240,6 +250,17 @@ public partial class @PlayerControls: IInputActionCollection2, IDisposable
                     ""processors"": """",
                     ""groups"": """",
                     ""action"": ""PushThrow"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": """",
+                    ""id"": ""b2d7a940-5e1f-4c8b-8d36-1a9f0e7c3b52"",
+                    ""path"": ""<Mouse>/leftButton"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": """",
+                    ""action"": ""Hook"",
                     ""isComposite"": false,
                     ""isPartOfComposite"": false
                 }
@@ -370,6 +391,7 @@ public partial class @PlayerControls: IInputActionCollection2, IDisposable
         m_Standard_Create = m_Standard.FindAction("Create", throwIfNotFound: true);
         m_Standard_GrabDrop = m_Standard.FindAction("GrabDrop", throwIfNotFound: true);
         m_Standard_PushThrow = m_Standard.FindAction("PushThrow", throwIfNotFound: true);
+        m_Standard_Hook = m_Standard.FindAction("Hook", throwIfNotFound: true);
         // Rolling
         m_Rolling = asset.FindActionMap("Rolling", throwIfNotFound: true);
         m_Rolling_TankMove = m_Rolling.FindAction("TankMove", throwIfNotFound: true);
@@ -461,6 +483,7 @@ public partial class @PlayerControls: IInputActionCollection2, IDisposable
     private readonly InputAction m_Standard_Create;
     private readonly InputAction m_Standard_GrabDrop;
     private readonly InputAction m_Standard_PushThrow;
+    private readonly InputAction m_Standard_Hook;
     /// <summary>
     /// Provides access to input actions defined in input action map "Standard".
     /// </summary>
@@ -492,6 +515,10 @@ public partial class @PlayerControls: IInputActionCollection2, IDisposable
         /// Provides access to the underlying input action "Standard/PushThrow".
         /// </summary>
         public InputAction @PushThrow => m_Wrapper.m_Standard_PushThrow;
+        /// <summary>
+        /// Provides access to the underlying input action "Standard/Hook".
+        /// </summary>
+        public InputAction @Hook => m_Wrapper.m_Standard_Hook;
         /// <summary>
         /// Provides access to the underlying input action map instance.
         /// </summary>
@@ -533,6 +560,9 @@ public partial class @PlayerControls: IInputActionCollection2, IDisposable
             @PushThrow.started += instance.OnPushThrow;
             @PushThrow.performed += instance.OnPushThrow;
             @PushThrow.canceled += instance.OnPushThrow;
+            @Hook.started += instance.OnHook;
+            @Hook.performed += instance.OnHook;
+            @Hook.canceled += instance.OnHook;
         }
 
         /// <summary>
@@ -559,6 +589,9 @@ public partial class @PlayerControls: IInputActionCollection2, IDisposable
             @PushThrow.started -= instance.OnPushThrow;
             @PushThrow.performed -= instance.OnPushThrow;
             @PushThrow.canceled -= instance.OnPushThrow;
+            @Hook.started -= instance.OnHook;
+            @Hook.performed -= instance.OnHook;
+            @Hook.canceled -= instance.OnHook;
         }
 
         /// <summary>
@@ -752,6 +785,13 @@ public partial class @PlayerControls: IInputActionCollection2, IDisposable
         /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
         /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
         void OnPushThrow(InputAction.CallbackContext context);
+        /// <summary>
+        /// Method invoked when associated input action "Hook" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
+        /// </summary>
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
+        void OnHook(InputAction.CallbackContext context);
     }
     /// <summary>
     /// Interface to implement callback methods for all input action callbacks associated with input actions defined by "Rolling" which allows adding and removing callbacks.

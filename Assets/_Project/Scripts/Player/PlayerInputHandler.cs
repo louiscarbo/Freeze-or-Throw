@@ -17,6 +17,8 @@ public class PlayerInputHandler : MonoBehaviour
     public event Action OnGrabDropPressed;
     public event Action OnCreatePressed;
     public event Action OnPushThrowPressed;
+    public event Action OnHookPressed;   // hold to aim the grappling hook
+    public event Action OnHookReleased;  // release to fire (also raised if the Standard map gets disabled mid-aim)
 
     // standard inputs
     public Vector2 standardMoveInput => controls != null && controls.Standard.enabled
@@ -36,6 +38,8 @@ public class PlayerInputHandler : MonoBehaviour
         controls.Standard.Create.performed += _ => OnCreatePressed?.Invoke();
         controls.Standard.GrabDrop.performed += _ => OnGrabDropPressed?.Invoke();
         controls.Standard.PushThrow.performed += _ => OnPushThrowPressed?.Invoke();
+        controls.Standard.Hook.started += _ => OnHookPressed?.Invoke();
+        controls.Standard.Hook.canceled += _ => OnHookReleased?.Invoke();
 
         // ROLLING MAP BINDINGS
         controls.Rolling.Drop.performed += _ => OnGrabDropPressed?.Invoke();
