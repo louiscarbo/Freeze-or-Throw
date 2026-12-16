@@ -1,6 +1,6 @@
 using Unity.Netcode;
-using Unity.VisualScripting;
 using UnityEngine;
+using FreezeOrThrow.Audio;
 
 [RequireComponent(typeof(SphereCollider), typeof(Rigidbody))]
 public class Snowball : NetworkBehaviour
@@ -195,6 +195,8 @@ public class Snowball : NetworkBehaviour
             _rb.angularVelocity = Vector3.zero;
         }
         _lastPosition = launchPos;
+
+        PlayThrowSfxRpc();
     }
 
     private void FixedUpdate()
@@ -333,6 +335,7 @@ public class Snowball : NetworkBehaviour
 
         // Break on any solid hit (player, obstacle, other snowball, or ground)
         _consumed = true;
+        PlayHitSfxRpc();
         NetworkObject.Despawn(true);
     }
 
@@ -403,6 +406,13 @@ public class Snowball : NetworkBehaviour
         transform.rotation = _localVisualRot;
         _lastLocalVisualPos = targetPos;
     }
+
+    // --- SOUNDS ---
+    [Rpc(SendTo.Everyone)]
+    private void PlayThrowSfxRpc() => GameplaySfx.PlaySnowballThrow();
+
+    [Rpc(SendTo.Everyone)]
+    private void PlayHitSfxRpc() => GameplaySfx.PlaySnowballHit();
 
     // --- HELPER FUNCTIONS ---
     private float GetGroundY(Vector3 xzPos, float radius, float referenceY)

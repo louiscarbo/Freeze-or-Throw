@@ -73,7 +73,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 2300364838
+  GlobalObjectIdHash: 1295932
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
@@ -193,8 +193,10 @@ MonoBehaviour:
   tankTurnSpeed: 140
   grabRange: 2.2
   snowballPrefab: {fileID: 4126385857501516829, guid: ce2a8392ce8d8f44c9352d3b7aec7008, type: 3}
-  throwForce: 16
+  throwHorizontalSpeed: 14
   aimMaxRange: 12
+  createCooldown: 1
+  stunVisual: {fileID: 0}
   obstacleLayers:
     serializedVersion: 2
     m_Bits: 320

@@ -3,7 +3,7 @@ using UnityEngine;
 using Quaternion = UnityEngine.Quaternion;
 using Vector2 = UnityEngine.Vector2;
 using Vector3 = UnityEngine.Vector3;
-
+using FreezeOrThrow.Audio;
 
 [RequireComponent(typeof(Rigidbody), typeof(Collider), typeof(PlayerInputHandler))]
 [RequireComponent(typeof(PlayerAimController))]
@@ -97,6 +97,8 @@ public class PlayerMovement : NetworkBehaviour
             _inputHandler.OnCreatePressed += HandleCreatePressed;
             _inputHandler.OnPushThrowPressed += HandlePushThrowPressed;
             _inputHandler.SetState(_netState.Value);
+            
+            if (_netIsStunned.Value) GameplaySfx.SetDizzy(NetworkObjectId, true);
         }
         else
         {
@@ -126,7 +128,9 @@ public class PlayerMovement : NetworkBehaviour
             _inputHandler.OnGrabDropPressed -= HandleGrabDropPressed;
             _inputHandler.OnCreatePressed -= HandleCreatePressed;
             _inputHandler.OnPushThrowPressed -= HandlePushThrowPressed;
+
             _aimController.StopAiming();
+            GameplaySfx.SetDizzy(NetworkObjectId, false);
         }
 
         if (IsServer)
@@ -370,10 +374,12 @@ public class PlayerMovement : NetworkBehaviour
         {
             stunVisual.SetActive(current);
         }
+        
 
-        if (IsOwner && current && _aimController != null)
+        if (IsOwner)
         {
-            _aimController.StopAiming();
+            GameplaySfx.SetDizzy(NetworkObjectId, current);
+            if (current && _aimController != null) _aimController.StopAiming();
         }
     }
 

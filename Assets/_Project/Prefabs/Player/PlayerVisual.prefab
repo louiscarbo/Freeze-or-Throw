@@ -133,6 +133,8 @@ MonoBehaviour:
   idleBobHeight: 0.02
   idleBobPeriod: 2.6
   modelHeight: 1.59
+  dizzyTiltDegrees: 14
+  dizzyWobbleFrequency: 0.9
 --- !u!23 &2505604858213506491 stripped
 MeshRenderer:
   m_CorrespondingSourceObject: {fileID: 3154719795325769685, guid: 070de2788d0364a03b35c5d628c09850, type: 3}
