@@ -25,6 +25,15 @@ public class Snowball : NetworkBehaviour
     private PlayerMovement _thrower;
     private float _thrownTimer = 0f;
 
+    [Header("Melting / Cleanup")]
+    [Range(0f, 1f)]
+    [SerializeField] private float meltBelowProgress = 0.2f;   // 0 = minSize, 1 = maxSize
+    [SerializeField] private float unattendedMeltDelay = 5.0f; // Seconds unheld before melting starts
+    [SerializeField] private float meltRate = 0.45f;           // Size units lost per second
+    [SerializeField] private float despawnSize = 0.25f;        // Despawns once melted down to this size
+
+    private float _unattendedTimer = 0f;
+
     [Header("Follow Settings")]
     [SerializeField] private float holdDistancePadding = 0.75f; // Extra spacing between player and snowball surface
     [SerializeField] private float followSmoothSpeed = 25f;
@@ -95,6 +104,7 @@ public class Snowball : NetworkBehaviour
         _holder = player;
         _holdMode = startAsFresh ? HoldMode.Fresh : HoldMode.Rolling;
         _lastPosition = transform.position;
+        _unattendedTimer = 0f;
 
         return true;
     }
@@ -219,9 +229,36 @@ public class Snowball : NetworkBehaviour
             return;
         }
 
-        if (_holder == null)
+       if (_holder == null)
         {
             isCollectingSnow = false;
+
+            // Don't melt if already despawning or currently being reeled in by HookShot
+            if (_consumed || !IsSpawned || _rb.isKinematic) return;
+
+            float meltThreshold = Mathf.Lerp(minSize, maxSize, meltBelowProgress);
+            if (networkSize.Value < meltThreshold)
+            {
+                _unattendedTimer += Time.fixedDeltaTime;
+                if (_unattendedTimer >= unattendedMeltDelay)
+                {
+                    float shrunkSize = networkSize.Value - meltRate * Time.fixedDeltaTime;
+                    if (shrunkSize <= despawnSize)
+                    {
+                        _consumed = true;
+                        NetworkObject.Despawn(true);
+                    }
+                    else
+                    {
+                        networkSize.Value = shrunkSize;
+                    }
+                }
+            }
+            else
+            {
+                _unattendedTimer = 0f;
+            }
+
             return;
         }
 
