@@ -1,6 +1,7 @@
 using System;
 using Unity.Netcode;
 using UnityEngine;
+using FreezeOrThrow.Core;
 
 // Grappling hook: the player's scarf shoots out to grab things.
 // Hold the Hook button to aim with the reticle, release to fire. Only with empty hands, once per cooldown.
@@ -159,6 +160,8 @@ public class HookShot : NetworkBehaviour
     bool _scarfOut;
     HookCooldownDisplay _cooldownDisplay;   // owner only
 
+    MatchState _matchState;
+
     double Now => NetworkManager != null ? NetworkManager.ServerTime.Time : 0d;
     bool HandsFree => !_movement.IsRollingSnowball && !_movement.IsHoldingFreshSnowball;
     Vector3 Origin => scarfAnchor != null ? scarfAnchor.position : transform.position + fallbackOriginOffset;
@@ -166,6 +169,8 @@ public class HookShot : NetworkBehaviour
 
     // When the scarf starts coming back: right after reaching its target, or when the player lets go of a pole.
     double ReturnStart(ShotState shot) => shot.OnPole ? shot.ReleaseTime : shot.FireTime + TravelTime(shot);
+
+    bool IsMatchLocked => _matchState != null && !_matchState.IsPlaying;
 
     // The player swings while a pole shot has arrived and hasn't been let go yet. PlayerMovement yields to it.
     public bool IsSwinging => _swinging;
@@ -184,9 +189,10 @@ public class HookShot : NetworkBehaviour
         }
     }
 
-    public bool CanFire => IsSpawned && HandsFree && !Drowning && CooldownRemaining <= 0f;
+    public bool CanFire => IsSpawned && !IsMatchLocked && HandsFree && !Drowning && !_movement.IsStunned && CooldownRemaining <= 0f;
 
     bool Drowning => _drowning != null && _drowning.IsDrowning;
+
 
     void Awake()
     {
@@ -206,11 +212,14 @@ public class HookShot : NetworkBehaviour
 
     public override void OnNetworkSpawn()
     {
+        _matchState = FindFirstObjectByType<MatchState>();
+
         if (IsOwner)
         {
             _inputHandler.OnHookPressed += HandleHookPressed;
             _inputHandler.OnHookReleased += HandleHookReleased;
             _cooldownDisplay = HookCooldownDisplay.Create(this, cooldownIcon);
+            UpdateCooldownDisplayVisibility();
         }
     }
 
@@ -271,6 +280,20 @@ public class HookShot : NetworkBehaviour
         if (!IsSpawned) return;
         if (IsServer) ServerFixedUpdate();
         if (!IsOwner) return;
+        
+        if (IsMatchLocked)
+        {
+            if (_aiming)
+            {
+                _aiming = false;
+                _aimController.StopAiming();
+            }
+            if (_swinging)
+            {
+                LetGo();
+            }
+            return;
+        }
 
         ShotState shot = _shot.Value;
         bool attached = shot.OnPole && shot.ReleaseTime == NotReleased &&
@@ -627,6 +650,7 @@ public class HookShot : NetworkBehaviour
     void LateUpdate()
     {
         if (!IsSpawned) return;
+        if (IsOwner) UpdateCooldownDisplayVisibility();
 
         ShotState shot = _shot.Value;
         double now = Now;
@@ -804,5 +828,15 @@ public class HookShot : NetworkBehaviour
 
         _tip = tipObject.transform;
         _tailLength = tailMesh.sharedMesh.bounds.size.y * scarfTail.transform.lossyScale.y;
+    }
+
+    void UpdateCooldownDisplayVisibility()
+    {
+        if (_cooldownDisplay == null) return;
+        bool shouldShow = !IsMatchLocked;
+        if (_cooldownDisplay.gameObject.activeSelf != shouldShow)
+        {
+            _cooldownDisplay.gameObject.SetActive(shouldShow);
+        }
     }
 }
