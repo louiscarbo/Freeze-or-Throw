@@ -236,7 +236,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::HookShot
   ShowTopMostFoldoutHeaderGroup: 1
-  maxRange: 12
+  maxRange: 8
   minRange: 1.5
   hookSpeed: 30
   cooldown: 7
