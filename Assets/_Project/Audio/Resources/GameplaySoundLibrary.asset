@@ -18,3 +18,4 @@ MonoBehaviour:
   snowballGrab: {fileID: 0}
   snowballThrow: {fileID: 0}
   snowballHit: {fileID: 0}
+  scarfLatch: {fileID: 8300000, guid: 6ef67cc5cef34ed478f1f19202ce6ded, type: 3}

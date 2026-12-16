@@ -115,6 +115,7 @@ namespace FreezeOrThrow.Audio
         public static void PlaySnowballGrab() => PlayClip(instance?.library?.snowballGrab);
         public static void PlaySnowballThrow() => PlayClip(instance?.library?.snowballThrow);
         public static void PlaySnowballHit() => PlayClip(instance?.library?.snowballHit);
+        public static void PlayScarfLatch() => PlayClip(instance?.library?.scarfLatch);
 
         public static void PlayClip(AudioClip clip, float volumeScale = 1f)
         {
