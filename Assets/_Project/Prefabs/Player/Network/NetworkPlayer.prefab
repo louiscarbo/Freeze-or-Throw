@@ -16,6 +16,8 @@ GameObject:
   - component: {fileID: -3044105577862980896}
   - component: {fileID: 7054009965021808737}
   - component: {fileID: 6909368867511583329}
+  - component: {fileID: 2594028673460631739}
+  - component: {fileID: 2729608641613492148}
   m_Layer: 0
   m_Name: NetworkPlayer
   m_TagString: Untagged
@@ -215,6 +217,72 @@ MonoBehaviour:
   reticleVisual: {fileID: 2150509057481918977}
   reticleYOffset: 0.08
   mouseMoveDeadzonePixels: 12
+--- !u!114 &2594028673460631739
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5246187371531687170}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b25ce1ab366e48e40983cd880332965a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HookShot
+  ShowTopMostFoldoutHeaderGroup: 1
+  maxRange: 12
+  minRange: 1.5
+  hookSpeed: 30
+  cooldown: 7
+  stopLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  maxOriginMismatch: 2
+  poleLayers:
+    serializedVersion: 2
+    m_Bits: 64
+  poleForgiveness: 0.6
+  ballForgiveness: 0.5
+  stealMissDistance: 1
+  targetOrbitSpeed: 16
+  orbitAcceleration: 38
+  radiusPullSpeed: 6
+  minOrbitRadius: 2.8
+  releaseBoostMultiplier: 1.35
+  maxSwingTime: 4
+  swingPassThroughLayers:
+    serializedVersion: 2
+    m_Bits: 320
+  scarfAnchor: {fileID: 6434814167728272321}
+  scarfTail: {fileID: 8946441404849948798}
+  fallbackOriginOffset: {x: 0, y: 0.3, z: 0}
+  cooldownIcon: {fileID: 21300000, guid: 4985e57c3c50742c88350b19ae6910ef, type: 3}
+  walkSpeedLimit: 7
+  maxPauseAfterLetGo: 1.5
+  ribbonWidth: 0.2
+  knitTileLength: 0.15
+  ribbonPoints: 20
+  waveAmplitude: 0.3
+  waveCount: 2
+  waveSpeed: 14
+--- !u!114 &2729608641613492148
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5246187371531687170}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8cc7c523e58213c409a87f3c4bf1f139, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerDrowning
+  ShowTopMostFoldoutHeaderGroup: 1
+  sinkDepth: 1.5
+  sinkTime: 1
+  respawnDelay: 2
+  fallLimit: 5
+  visual: {fileID: 0}
 --- !u!1 &7533178528948036657
 GameObject:
   m_ObjectHideFlags: 0
@@ -365,5 +433,15 @@ PrefabInstance:
 --- !u!4 &5763512679351507978 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 1047328646500150661, guid: 793fe9666254c4b2da165df4115a5be1, type: 3}
+  m_PrefabInstance: {fileID: 4716614492745609615}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &6434814167728272321 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 1745648982787850830, guid: 793fe9666254c4b2da165df4115a5be1, type: 3}
+  m_PrefabInstance: {fileID: 4716614492745609615}
+  m_PrefabAsset: {fileID: 0}
+--- !u!23 &8946441404849948798 stripped
+MeshRenderer:
+  m_CorrespondingSourceObject: {fileID: 4421658431059016177, guid: 793fe9666254c4b2da165df4115a5be1, type: 3}
   m_PrefabInstance: {fileID: 4716614492745609615}
   m_PrefabAsset: {fileID: 0}
