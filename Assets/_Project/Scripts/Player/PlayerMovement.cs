@@ -4,6 +4,8 @@ using Quaternion = UnityEngine.Quaternion;
 using Vector2 = UnityEngine.Vector2;
 using Vector3 = UnityEngine.Vector3;
 using FreezeOrThrow.Audio;
+using FreezeOrThrow.Core;
+
 
 [RequireComponent(typeof(Rigidbody), typeof(Collider), typeof(PlayerInputHandler))]
 [RequireComponent(typeof(PlayerAimController))]
@@ -12,6 +14,7 @@ public class PlayerMovement : NetworkBehaviour
     private PlayerInputHandler _inputHandler;
     private Rigidbody _rb;
     private Collider _playerCollider;
+    private MatchState _matchState;
 
     [Header("Movement Speeds")]
     public float moveSpeed = 6f;
@@ -70,6 +73,7 @@ public class PlayerMovement : NetworkBehaviour
         NetworkVariableWritePermission.Server
     );
 
+    private bool IsMatchLocker => _matchState != null && !_matchState.IsPlaying;
     //public bool IsRollingSnowball => _heldSnowballRef.Value.TryGet(out _);
     public bool IsRollingSnowball => _netState.Value == PlayerState.RollingSnowball;
     public bool IsHoldingFreshSnowball => _netState.Value == PlayerState.HoldingFreshSnowball;
@@ -89,6 +93,8 @@ public class PlayerMovement : NetworkBehaviour
 
     public override void OnNetworkSpawn()
     {
+        _matchState = FindFirstObjectByType<MatchState>();
+        
         if (IsServer)
         {
             transform.position = new Vector3(OwnerClientId * 3f, 2.5f, 0f);
@@ -156,7 +162,7 @@ public class PlayerMovement : NetworkBehaviour
 
     private void FixedUpdate()
     {
-        if (!IsOwner || IsStunned) return;
+        if (IsMatchLocker || !IsOwner || IsStunned) return;
 
         // Yield movement control while swinging on a grapple pole
         if (TryGetComponent<GrappleHook>(out var grapple) && grapple.IsSwinging) return;
@@ -231,19 +237,19 @@ public class PlayerMovement : NetworkBehaviour
     // --- HANDLER FUNCTIONS ---
     private void HandleGrabDropPressed()
     {
-        if (!IsOwner || IsStunned || IsDrowning) return;
+        if (IsMatchLocker || !IsOwner || IsStunned || IsDrowning) return;
         RequestGrabOrDropRpc();
     }
 
     private void HandleCreatePressed()
     {
-        if (!IsOwner || IsStunned || IsDrowning || _netState.Value != PlayerState.EmptyHanded) return;
+        if (IsMatchLocker || !IsOwner || IsStunned || IsDrowning || _netState.Value != PlayerState.EmptyHanded) return;
         RequestCreateSnowballRpc();
     }
 
     private void HandlePushThrowPressed()
     {
-        if (!IsOwner || IsStunned || IsDrowning) return;
+        if (IsMatchLocker || !IsOwner || IsStunned || IsDrowning) return;
 
         if (_netState.Value == PlayerState.HoldingFreshSnowball)
         {
