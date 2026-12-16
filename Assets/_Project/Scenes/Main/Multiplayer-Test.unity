@@ -12957,7 +12957,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!114 &234389855
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -12972,7 +12972,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
   GlobalObjectIdHash: 1899406987
   InScenePlacedSourceGlobalObjectIdHash: 0
-  m_InScenePlacedDisabledByDefault: 0
+  m_InScenePlacedDisabledByDefault: 1
   DeferredDespawnTick: 0
   Ownership: 1
   AlwaysReplicateAsRoot: 0
@@ -63383,7 +63383,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::FreezeOrThrow.Core.MatchState
   ShowTopMostFoldoutHeaderGroup: 1
   countdownSeconds: 3
-  matchDurationSeconds: 420
+  matchDurationSeconds: 210
 --- !u!114 &1669872683
 MonoBehaviour:
   m_ObjectHideFlags: 0
