@@ -186,7 +186,7 @@ public class HookShot : NetworkBehaviour
         }
     }
 
-    public bool CanFire => IsSpawned && HandsFree && !Drowning && CooldownRemaining <= 0f;
+    public bool CanFire => IsSpawned && HandsFree && !Drowning && !_movement.IsStunned && CooldownRemaining <= 0f;
 
     bool Drowning => _drowning != null && _drowning.IsDrowning;
 
@@ -323,6 +323,13 @@ public class HookShot : NetworkBehaviour
         if (IsServer) ServerFixedUpdate();
         if (!IsOwner) return;
 
+        // Stunned (hit by a thrown snowball) while aiming: the shot is cancelled.
+        if (_aiming && _movement.IsStunned)
+        {
+            _aiming = false;
+            _aimController.StopAiming();
+        }
+
         ShotState shot = _shot.Value;
         bool attached = shot.OnPole && shot.ReleaseTime == NotReleased &&
                         Now >= shot.FireTime + TravelTime(shot) && !shot.FireTime.Equals(_letGoOfShot);
@@ -338,8 +345,8 @@ public class HookShot : NetworkBehaviour
             return;
         }
 
-        // Let go after a while, or if the player somehow ends up holding a ball.
-        if (Time.time - _swingStartTime >= maxSwingTime || !HandsFree)
+        // Let go after a while, if the player somehow ends up holding a ball, or if they get stunned.
+        if (Time.time - _swingStartTime >= maxSwingTime || !HandsFree || _movement.IsStunned)
         {
             LetGo();
             return;
