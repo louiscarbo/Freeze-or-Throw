@@ -15,8 +15,9 @@ public class Snowball : NetworkBehaviour
 
     [Header("Fresh / Throw Settings")]
     [SerializeField] private float freshHoldHeight = 0.8f;
-    [SerializeField] private float freshHoldDistance = 0.9f;[SerializeField] private float minFlightTime = 0.22f;
-    [SerializeField] private float maxFlightTime = 0.65f;
+    [SerializeField] private float freshHoldDistance = 0.9f;
+    [SerializeField] private float throwArcHeight = 2.8f;         // Peak height above the throw/target
+    [SerializeField] private float throwGravityMultiplier = 4.0f; // Higher = snappier, less floaty lob
     [SerializeField] private float throwStunDuration = 2.0f;
     [SerializeField] private float maxThrownLifetime = 3.0f;
 
@@ -59,6 +60,7 @@ public class Snowball : NetworkBehaviour
     public PlayerMovement Holder => _holder; // server only
     public bool IsConsumed => _consumed;
     public float HoldDistancePadding => holdDistancePadding;
+    public bool CanBeGrabbed => _holder == null && !_consumed && !_isThrown;
 
     private void Awake()
     {
@@ -160,14 +162,22 @@ public class Snowball : NetworkBehaviour
         Vector3 launchPos = player.transform.position + dir * (radius + holdDistancePadding);
         launchPos.y = player.transform.position.y + freshHoldHeight;
 
-        // Calculate ballistic velocity so the snowball arcs cleanly onto targetPoint
-        Vector3 displacement = targetPoint - launchPos;
-        Vector3 flatDisp = new Vector3(displacement.x, 0f, displacement.z);
-        float flightTime = Mathf.Clamp(flatDisp.magnitude / Mathf.Max(1f, horizontalSpeed), minFlightTime, maxFlightTime);
+        Vector3 flatDisp = new Vector3(targetPoint.x - launchPos.x, 0f, targetPoint.z - launchPos.z);
 
-        float gravity = Mathf.Abs(Physics.gravity.y);
-        Vector3 vXZ = flatDisp / flightTime;
-        float vY = (displacement.y + 0.5f * gravity * flightTime * flightTime) / flightTime;
+        // Scale arc slightly with distance so short throws aren't overly steep
+        float arcHeight = Mathf.Lerp(throwArcHeight * 0.45f, throwArcHeight, Mathf.Clamp01(flatDisp.magnitude / 10f));
+        float peakY = Mathf.Max(launchPos.y, targetPoint.y) + arcHeight;
+
+        float gravity = Mathf.Abs(Physics.gravity.y) * Mathf.Max(1f, throwGravityMultiplier);
+        float riseHeight = Mathf.Max(0.05f, peakY - launchPos.y);
+        float fallHeight = Mathf.Max(0.05f, peakY - targetPoint.y);
+
+        float vY = Mathf.Sqrt(2f * gravity * riseHeight);
+        float timeUp = vY / gravity;
+        float timeDown = Mathf.Sqrt(2f * fallHeight / gravity);
+        float totalTime = Mathf.Max(0.1f, timeUp + timeDown);
+
+        Vector3 vXZ = flatDisp / totalTime;
 
         _holder = null;
         _holdMode = HoldMode.None;
@@ -179,7 +189,7 @@ public class Snowball : NetworkBehaviour
         if (_rb != null)
         {
             _rb.useGravity = true;
-            _rb.linearDamping = 0f; // Ensure drag doesn't shorten the arc
+            _rb.linearDamping = 0f;
             _rb.position = launchPos;
             _rb.linearVelocity = vXZ + Vector3.up * vY;
             _rb.angularVelocity = Vector3.zero;
@@ -193,6 +203,11 @@ public class Snowball : NetworkBehaviour
         
         if (_isThrown)
         {
+            if (throwGravityMultiplier > 1f)
+            {
+                _rb.AddForce(Physics.gravity * (throwGravityMultiplier - 1f), ForceMode.Acceleration);
+            }
+
             _thrownTimer += Time.fixedDeltaTime;
             if (_thrownTimer >= maxThrownLifetime && !_consumed)
             {

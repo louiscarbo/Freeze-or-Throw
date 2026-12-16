@@ -275,7 +275,7 @@ public class PlayerMovement : NetworkBehaviour
 
         foreach (var hit in hits)
         {
-            if (hit.TryGetComponent<Snowball>(out var ball) && !ball.IsHeld)
+            if (hit.TryGetComponent<Snowball>(out var ball) && ball.CanBeGrabbed)
             {
                 // measure from surface of snowball to account for snowball size
                 float dist = Vector3.Distance(transform.position, ball.transform.position) - ball.Size * 0.5f;

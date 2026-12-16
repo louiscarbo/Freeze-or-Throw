@@ -187,6 +187,12 @@ MonoBehaviour:
   maxSize: 2
   snowCollectRate: 25
   snowToSizeRatio: 0.02
+  freshHoldHeight: 0.8
+  freshHoldDistance: 0.9
+  throwArcHeight: 2.8
+  throwGravityMultiplier: 4
+  throwStunDuration: 2
+  maxThrownLifetime: 3
   holdDistancePadding: 0.75
   followSmoothSpeed: 25
   groundLayers:
