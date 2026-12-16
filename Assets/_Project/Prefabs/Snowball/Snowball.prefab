@@ -192,6 +192,10 @@ MonoBehaviour:
   freshHoldHeight: 0.8
   freshHoldDistance: 0.9
   throwUpwardBoost: 2.5
+  throwArcHeight: 2.8
+  throwGravityMultiplier: 4
+  throwStunDuration: 2
+  maxThrownLifetime: 3
   holdDistancePadding: 0.75
   followSmoothSpeed: 25
   groundLayers:

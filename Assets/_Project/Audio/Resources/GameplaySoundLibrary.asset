@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f97ee584c5c4db744b3d6b6ae2438782, type: 3}
+  m_Name: GameplaySoundLibrary
+  m_EditorClassIdentifier: Assembly-CSharp::FreezeOrThrow.Audio.GameplaySoundLibrary
+  stunImpact: {fileID: 0}
+  dizzyLoop: {fileID: 8300000, guid: fe50e070ebda511478a77d33ddc0f487, type: 3}
+  snowballCreate: {fileID: 0}
+  snowballGrab: {fileID: 0}
+  snowballThrow: {fileID: 0}
+  snowballHit: {fileID: 0}

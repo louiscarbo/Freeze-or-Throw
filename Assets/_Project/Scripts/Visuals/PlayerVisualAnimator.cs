@@ -50,6 +50,14 @@ namespace FreezeOrThrow.Visuals
         [SerializeField] float idleBobPeriod = 2.6f;
         [SerializeField] float modelHeight = 1.6f;
 
+        [Header("Dizzy / Stun")]
+        [SerializeField] float dizzyTiltDegrees = 14f;
+        [SerializeField] float dizzyWobbleFrequency = 0.9f;
+
+        PlayerMovement playerMovement;
+        float dizzyTime;
+        float dizzyBlend;
+
         const float MaximumSpringStep = 1f / 120f;
 
         Transform motionSource;
@@ -82,6 +90,7 @@ namespace FreezeOrThrow.Visuals
         {
             motionSource = transform.parent != null ? transform.parent : transform;
             sourceBody = transform.parent != null ? motionSource.GetComponent<Rigidbody>() : null;
+            playerMovement = transform.parent != null ? motionSource.GetComponent<PlayerMovement>() : null;
             restLocalPosition = transform.localPosition;
             restLocalRotation = transform.localRotation;
             restLocalScale = transform.localScale;
@@ -106,6 +115,7 @@ namespace FreezeOrThrow.Visuals
             physicsStepRotation = motionSource.rotation;
             smoothedVelocity = Vector3.zero;
             smoothedAcceleration = Vector3.zero;
+            dizzyTime = 0f;
             stepPhase = 0f;
             moveBlend = 0f;
             idleTime = 0f;
@@ -185,6 +195,20 @@ namespace FreezeOrThrow.Visuals
 
             Vector3 localLean = Quaternion.Inverse(sourceRotation) * new Vector3(leanTilt.x, 0f, leanTilt.y);
             Vector2 bodyTilt = new Vector2(localLean.x + waddleDegrees * waddleWave * moveBlend, localLean.z);
+            
+            // dizzy anim
+            bool isStunned = playerMovement != null && playerMovement.IsStunned;
+            dizzyBlend = Mathf.MoveTowards(dizzyBlend, isStunned ? 1f : 0f, deltaTime * 5f);
+            if (dizzyBlend > 0f)
+            {
+                dizzyTime += deltaTime;
+                float angle = dizzyTime * dizzyWobbleFrequency * 2f * Mathf.PI;
+                bodyTilt += new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * (dizzyTiltDegrees * dizzyBlend);
+            }
+            else
+            {
+                dizzyTime = 0f;
+            }
 
             float rimLift = baseRadius * widthScale * Mathf.Sin(bodyTilt.magnitude * Mathf.Deg2Rad);
             Quaternion animatedRotation = TiltRotation(bodyTilt) * restLocalRotation;
