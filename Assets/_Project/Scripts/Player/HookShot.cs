@@ -152,6 +152,7 @@ public class HookShot : NetworkBehaviour
     FreezeOrThrow.Visuals.PlayerVisualAnimator _walkAnimator;  // waddles faster the faster the player goes
     Vector3 _lastVisualPosition;
     double _walkResumedForShot = double.NaN;  // FireTime of the shot after which the walk animation came back
+    double _latchSoundForShot = double.NaN;   // FireTime of the pole shot whose latch sound already played
     LineRenderer _ribbon;
     Transform _tip;
     MeshRenderer _tipRenderer;
@@ -251,6 +252,9 @@ public class HookShot : NetworkBehaviour
             if (_restoreCollisionWith == newCollider) _restoreCollisionWith = null;
             Physics.IgnoreCollision(_bodyCollider, newCollider, true);
         }
+
+        // The scarf caught a ball (stolen or lying around).
+        if (current.TryGet(out NetworkObject _)) FreezeOrThrow.Audio.GameplaySfx.PlayScarfLatch();
     }
 
     // After a drag: in the shooter's hands, PlayerMovement keeps ignoring it (and restores it when dropped).
@@ -705,6 +709,14 @@ public class HookShot : NetworkBehaviour
         double returnStart = ReturnStart(shot);
 
         UpdateWalkAnimation(shot, now, travelTime, returnStart);
+
+        // Latching onto a pole: the moment the scarf reaches it (balls play theirs in OnReeledBallChanged).
+        double arrival = shot.FireTime + travelTime;
+        if (shot.OnPole && now >= arrival && !shot.FireTime.Equals(_latchSoundForShot))
+        {
+            _latchSoundForShot = shot.FireTime;
+            if (now - arrival < 0.5) FreezeOrThrow.Audio.GameplaySfx.PlayScarfLatch();   // not for an old shot seen on joining
+        }
 
         if (now < shot.FireTime || now > returnStart + travelTime)
         {
