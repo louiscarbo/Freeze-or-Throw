@@ -28,6 +28,9 @@ public class Snowball : NetworkBehaviour
     [Header("Push / Launch Settings")]
     [SerializeField] private float launchMinStunDuration = 1.0f;     // Stun when launched at minSize
     [SerializeField] private float launchMaxStunDuration = 3.0f;    // Stun when launched at maxSize
+    [Range(0f, 1f)]
+    [SerializeField] private float launchMinStunProgress = 0.35f;    // Below this, no stun
+    [SerializeField] private bool destroySmallOnLaunchHit = true;   // True = shatter instantly, False = keep size
     [SerializeField] private float launchHitSizeLoss = 1.0f;        // Size lost on hitting a player
     [SerializeField] private float launchDeceleration = 10f;        // Horizontal slowdown across snow
     [SerializeField] private float launchStopSpeed = 2.0f;          // Speed below which it stops being hazardous
@@ -431,14 +434,31 @@ public class Snowball : NetworkBehaviour
 
         // scale stun duration with snowball size
         float sizeT = Mathf.InverseLerp(minSize, maxSize, networkSize.Value);
+
+        PlayHitSfxRpc();
+        _isLaunched = false;
+        _launcher = null;
+
+        // too small to stun
+        if (sizeT < launchMinStunProgress)
+        {
+            if (destroySmallOnLaunchHit)
+            {
+                _consumed = true;
+                NetworkObject.Despawn(true);
+            } else if (_rb != null)
+            {
+                _rb.linearVelocity *= 0.25f;
+            }
+            return;
+        }
+
+        // big enough to stun: scale stun from threshold -> maxSize
+        float stunT = Mathf.InverseLerp(launchMinStunProgress, 1f, sizeT);
         float stunDuration = Mathf.Lerp(launchMinStunDuration, launchMaxStunDuration, sizeT);
         hitPlayer.ApplyStunOnServer(stunDuration);
 
-        PlayHitSfxRpc();
-
         // end hazardous state and dampen bounce
-        _isLaunched = false;
-        _launcher = null;
         if (_rb != null) {
             _rb.linearVelocity *= 0.25f;
         }

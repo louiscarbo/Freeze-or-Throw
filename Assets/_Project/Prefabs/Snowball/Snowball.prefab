@@ -197,6 +197,8 @@ MonoBehaviour:
   maxThrownLifetime: 3
   launchMinStunDuration: 0.2
   launchMaxStunDuration: 3
+  launchMinStunProgress: 0.2
+  destroySmallOnLaunchHit: 1
   launchHitSizeLoss: 0.7
   launchDeceleration: 10
   launchStopSpeed: 2
