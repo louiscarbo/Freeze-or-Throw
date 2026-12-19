@@ -25,6 +25,18 @@ public class Snowball : NetworkBehaviour
     private PlayerMovement _thrower;
     private float _thrownTimer = 0f;
 
+    [Header("Push / Launch Settings")]
+    [SerializeField] private float launchMinStunDuration = 1.0f;     // Stun when launched at minSize
+    [SerializeField] private float launchMaxStunDuration = 3.0f;    // Stun when launched at maxSize
+    [SerializeField] private float launchHitSizeLoss = 1.0f;        // Size lost on hitting a player
+    [SerializeField] private float launchDeceleration = 10f;        // Horizontal slowdown across snow
+    [SerializeField] private float launchStopSpeed = 2.0f;          // Speed below which it stops being hazardous
+    [SerializeField] private float maxLaunchedLifetime = 4.0f;
+
+    private bool _isLaunched = false;
+    private PlayerMovement _launcher;
+    private float _launchedTimer = 0f;
+
     [Header("Melting / Cleanup")]
     [Range(0f, 1f)]
     [SerializeField] private float meltBelowProgress = 0.2f;   // 0 = minSize, 1 = maxSize
@@ -69,7 +81,7 @@ public class Snowball : NetworkBehaviour
     public PlayerMovement Holder => _holder; // server only
     public bool IsConsumed => _consumed;
     public float HoldDistancePadding => holdDistancePadding;
-    public bool CanBeGrabbed => _holder == null && !_consumed && !_isThrown;
+    public bool CanBeGrabbed => _holder == null && !_consumed && !_isThrown && !_isLaunched;
 
     private void Awake()
     {
@@ -132,34 +144,6 @@ public class Snowball : NetworkBehaviour
         _lastPosition = transform.position;
     }
 
-    /* DEPRECATED
-
-    public void Throw(PlayerMovement player, Vector3 flatDirection, float throwForce)
-    {
-        if (!IsServer || _holder != player) return;
-
-        Vector3 dir = new Vector3(flatDirection.x, 0f, flatDirection.z).normalized;
-        if (dir.sqrMagnitude < 0.001f) dir = player.transform.forward;
-
-        float radius = networkSize.Value * 0.5f;
-        Vector3 launchPos = player.transform.position + dir * (radius + holdDistancePadding);
-        launchPos.y = player.transform.position.y + freshHoldHeight;
-
-        _holder = null;
-        _holdMode = HoldMode.None;
-        isCollectingSnow = false;
-
-        // throw
-        if (_rb != null)
-        {
-            _rb.position = launchPos;
-            _rb.linearVelocity = dir * throwForce + Vector3.up * throwUpwardBoost;
-            _rb.angularVelocity = Vector3.zero;
-        }
-        _lastPosition = launchPos;
-    }
-    */
-
     public void ThrowToPoint(PlayerMovement player, Vector3 targetPoint, float horizontalSpeed)
     {
         if (!IsServer || _holder != player) return;
@@ -209,6 +193,33 @@ public class Snowball : NetworkBehaviour
         PlayThrowSfxRpc();
     }
 
+    public void Launch(PlayerMovement player, Vector3 flatDirection, float launchSpeed)
+    {
+        if (!IsServer || _consumed || _isThrown) return;
+        if (_holder != null && _holder != player) return;
+
+        Vector3 dir = new Vector3(flatDirection.x, 0f, flatDirection.z);
+        dir = dir.sqrMagnitude > 0.001f ? dir.normalized : player.transform.forward;
+
+        _holder = null;
+        _holdMode = HoldMode.None;
+        _isLaunched = true;
+        _launcher = player;
+        _launchedTimer = 0f;
+        _unattendedTimer = 0f;
+        isCollectingSnow = false;
+
+        if (_rb != null)
+        {
+            _rb.useGravity = true;
+            _rb.linearVelocity = dir * launchSpeed;
+            _rb.angularVelocity = Vector3.zero;
+        }
+
+        _lastPosition = transform.position;
+        PlayThrowSfxRpc();
+    }
+
     private void FixedUpdate()
     {
         if (!IsServer || _rb == null) return;
@@ -226,6 +237,33 @@ public class Snowball : NetworkBehaviour
                 _consumed = true;
                 NetworkObject.Despawn(true);
             }
+            return;
+        }
+
+        if (_isLaunched)
+        {
+            _launchedTimer += Time.fixedDeltaTime;
+
+            Vector3 flatVel = new Vector3(_rb.linearVelocity.x, 0f, _rb.linearVelocity.z);
+            float speed = flatVel.magnitude;
+
+            if (speed > 0.05f)
+            {
+                float ballRad = Mathf.Max(0.1f, networkSize.Value * 0.5f);
+                Vector3 rollAxis = Vector3.Cross(Vector3.up, flatVel.normalized);
+                float angleDegrees = (speed * Time.fixedDeltaTime / ballRad) * Mathf.Rad2Deg;
+                _rb.MoveRotation(Quaternion.AngleAxis(angleDegrees, rollAxis) * _rb.rotation);
+            }
+
+            flatVel = Vector3.MoveTowards(flatVel, Vector3.zero, launchDeceleration * Time.fixedDeltaTime);
+            _rb.linearVelocity = new Vector3(flatVel.x, _rb.linearVelocity.y, flatVel.z);
+
+            if (flatVel.magnitude <= launchStopSpeed || _launchedTimer >= maxLaunchedLifetime)
+            {
+                _isLaunched = false;
+                _launcher = null;
+            }
+
             return;
         }
 
@@ -343,6 +381,12 @@ public class Snowball : NetworkBehaviour
             return;
         }
 
+        if (IsServer && _isLaunched)
+        {
+            HandleLaunchedCollision(collision);
+            return;
+        }
+
         TryBuildSnowmanWith(collision);
     }
     
@@ -359,6 +403,7 @@ public class Snowball : NetworkBehaviour
         SnowmanBuilder.TryBuild(this, other, snowmanPrefab);
     }
 
+    // --- HANDLE FUNCTIONS ---
     private void HandleThrownCollision(Collision collision)
     {
         if (_consumed) return;
@@ -374,6 +419,41 @@ public class Snowball : NetworkBehaviour
         _consumed = true;
         PlayHitSfxRpc();
         NetworkObject.Despawn(true);
+    }
+
+    private void HandleLaunchedCollision(Collision collision)
+    {
+        if (_consumed || !IsSpawned) return;
+
+        // only react to players, rest is handled by unity physics
+        if (!collision.gameObject.TryGetComponent<PlayerMovement>(out var hitPlayer)) return;
+        if (hitPlayer == _launcher) return;
+
+        // scale stun duration with snowball size
+        float sizeT = Mathf.InverseLerp(minSize, maxSize, networkSize.Value);
+        float stunDuration = Mathf.Lerp(launchMinStunDuration, launchMaxStunDuration, sizeT);
+        hitPlayer.ApplyStunOnServer(stunDuration);
+
+        PlayHitSfxRpc();
+
+        // end hazardous state and dampen bounce
+        _isLaunched = false;
+        _launcher = null;
+        if (_rb != null) {
+            _rb.linearVelocity *= 0.25f;
+        }
+
+        // shrink snowball or despawn
+        float shrunkSize = networkSize.Value - launchHitSizeLoss;
+        if (shrunkSize <= despawnSize)
+        {
+            _consumed = true;
+            NetworkObject.Despawn(true);
+        } else
+        {
+            networkSize.Value = shrunkSize;
+            if (shrunkSize < maxSize) hasPrintedFull = false;
+        }
     }
 
     // --- EVENT FUNCTIONS ---

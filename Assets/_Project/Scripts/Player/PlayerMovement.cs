@@ -12,6 +12,7 @@ using FreezeOrThrow.Core;
 public class PlayerMovement : NetworkBehaviour
 {
     private PlayerInputHandler _inputHandler;
+    private PlayerAimController _aimController;
     private Rigidbody _rb;
     private Collider _playerCollider;
     private MatchState _matchState;
@@ -35,13 +36,22 @@ public class PlayerMovement : NetworkBehaviour
     public float aimMaxRange = 12f;
     public float createCooldown = 1.0f;
 
+    [Header("Push")]
+    public float pushRange = 1.8f;
+    public float pushRadius = 1.2f;
+    public float pushCooldown = 0.8f;
+    public float playerPushSpeed = 12f;     // knockback burst when shoving another player
+    public float knockbackDrag = 16f;       // how quickly knockback slides to a stop
+    public float snowballLaunchSpeed = 16f;
+
     [Header("Stun")]
     [SerializeField] private GameObject stunVisual; // Optional: translucent blue ice cube child on the Player prefab
 
-
     private float _stunTimer;
     private float _nextCreateTime;
-    private PlayerAimController _aimController;
+    private float _nextPushTime;
+    private Vector3 _knockbackVelocity;
+    
     //private bool _waitingForRollTransition;
 
     [Header("Obstacle Blocking")]
@@ -167,12 +177,33 @@ public class PlayerMovement : NetworkBehaviour
 
     private void FixedUpdate()
     {
-        if (IsMatchLocked || !IsOwner || IsStunned) return;
+        if (IsMatchLocked || !IsOwner) return;
+        if (IsDrowning)
+        {
+            _knockbackVelocity = Vector3.zero;
+            return;
+        }
+
+        // knockback calculations
+        Vector3 knockbackDelta = Vector3.zero;
+        if (_knockbackVelocity.sqrMagnitude > 0.001f)
+        {
+            knockbackDelta = _knockbackVelocity * Time.fixedDeltaTime;
+            _knockbackVelocity = Vector3.MoveTowards(_knockbackVelocity, Vector3.zero, knockbackDrag * Time.fixedDeltaTime);
+        }
+
+        if (IsStunned)
+        {
+            if (knockbackDelta.sqrMagnitude > 0f)
+            {
+                _rb.MovePosition(_rb.position + knockbackDelta);
+            }
+            return;
+        }
 
         // Yield movement control while swinging on a grapple pole
         if (TryGetComponent<GrappleHook>(out var grapple) && grapple.IsSwinging) return;
         if (TryGetComponent<HookShot>(out var hookShot) && hookShot.IsSwinging) return;
-        if (IsDrowning) return;
 
         // movement and aim logic
         Vector3 moveDelta;
@@ -209,6 +240,8 @@ public class PlayerMovement : NetworkBehaviour
                 nextRot = Quaternion.Slerp(_rb.rotation, targetRot, rotationSpeed * Time.fixedDeltaTime);
             }
         }
+
+        moveDelta += knockbackDelta;
 
         // if rolling snowball, prevent pushing or swinging into obstacles
         if (IsRollingSnowball && 
@@ -281,7 +314,10 @@ public class PlayerMovement : NetworkBehaviour
     {
         if (IsMatchLocked || !IsOwner || IsStunned || IsDrowning) return;
 
-        //TODO: Push (while EmptyHanded) or Throw Forward (while RollingSnowball)
+        if (_netState.Value == PlayerState.RollingSnowball || _netState.Value == PlayerState.EmptyHanded)
+        {
+            RequestPushRpc(transform.forward);
+        }
     }
 
     // --- REQUEST RPC FUNCTIONS ---
@@ -379,6 +415,56 @@ public class PlayerMovement : NetworkBehaviour
         _netState.Value = PlayerState.EmptyHanded;
     }
 
+    [Rpc(SendTo.Server)]
+    private void RequestPushRpc(Vector3 pushDir)
+    {
+        if (IsStunned || Time.time < _nextPushTime) return;
+
+        pushDir.y = 0f;
+        pushDir = pushDir.sqrMagnitude > 0.001f ? pushDir.normalized : transform.forward;
+        _nextPushTime = Time.time + pushCooldown;
+
+        // 1. holding a rolling snowball -> launch it forward
+        if (_netState.Value == PlayerState.RollingSnowball)
+        {
+            if (_heldSnowballRef.Value.TryGet(out NetworkObject ballObj) &&
+                ballObj.TryGetComponent<Snowball>(out var heldBall))
+            {
+                heldBall.Launch(this, pushDir, snowballLaunchSpeed);
+            }
+
+            _heldSnowballRef.Value = default;
+            _netState.Value = PlayerState.EmptyHanded;
+            return;
+        }
+
+        // 2. empty handed -> shove players and loose snowballs in front
+        if (_netState.Value != PlayerState.EmptyHanded) return;
+
+        Vector3 pushCenter = transform.position + pushDir * (pushRange * 0.6f);
+        Collider[] hits = Physics.OverlapSphere(pushCenter, pushRadius);
+
+        foreach (var hit in hits)
+        {
+            if (hit.TryGetComponent<PlayerMovement>(out var otherPlayer) && otherPlayer != this)
+            {
+                Vector3 away = otherPlayer.transform.position - transform.position;
+                away.y = 0f;
+                Vector3 dir = away.sqrMagnitude > 0.001f ? away.normalized : pushDir;
+                otherPlayer.ApplyKnockbackOnServer(dir * playerPushSpeed);
+                continue;
+            }
+
+            if (hit.TryGetComponent<Snowball>(out var ball) && ball.CanBeGrabbed)
+            {
+                Vector3 away = ball.transform.position - transform.position;
+                away.y = 0f;
+                Vector3 dir = away.sqrMagnitude > 0.001f ? away.normalized : pushDir;
+                ball.Launch(this, dir, snowballLaunchSpeed);
+            }
+        }
+    }
+
     // --- EVENT FUNCTIONS ---
     private void OnHeldSnowballChanged(NetworkObjectReference prev, NetworkObjectReference curr)
     {
@@ -430,6 +516,19 @@ public class PlayerMovement : NetworkBehaviour
         }
         _heldSnowballRef.Value = default;
         _netState.Value = PlayerState.EmptyHanded;
+    }
+
+    public void ApplyKnockbackOnServer(Vector3 velocity)
+    {
+        if (!IsServer) return;
+        ApplyKnockbackOwnerRpc(velocity);
+    }
+
+    [Rpc(SendTo.Owner)]
+    private void ApplyKnockbackOwnerRpc(Vector3 velocity)
+    {
+        velocity.y = 0f;
+        _knockbackVelocity = velocity;
     }
     
     /// <summary>

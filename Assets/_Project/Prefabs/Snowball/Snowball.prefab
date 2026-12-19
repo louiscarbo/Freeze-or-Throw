@@ -191,11 +191,20 @@ MonoBehaviour:
   snowToSizeRatio: 0.02
   freshHoldHeight: 0.8
   freshHoldDistance: 0.9
-  throwUpwardBoost: 2.5
   throwArcHeight: 2.8
   throwGravityMultiplier: 4
-  throwStunDuration: 2
+  throwStunDuration: 1
   maxThrownLifetime: 3
+  launchMinStunDuration: 0.2
+  launchMaxStunDuration: 3
+  launchHitSizeLoss: 0.7
+  launchDeceleration: 10
+  launchStopSpeed: 2
+  maxLaunchedLifetime: 4
+  meltBelowProgress: 0.2
+  unattendedMeltDelay: 5
+  meltRate: 0.45
+  despawnSize: 0.25
   holdDistancePadding: 0.75
   followSmoothSpeed: 25
   groundLayers:
