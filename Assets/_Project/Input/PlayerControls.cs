@@ -151,6 +151,16 @@ public partial class @PlayerControls: IInputActionCollection2, IDisposable
                     ""interactions"": """",
                     ""initialStateCheck"": false,
                     ""priority"": 0
+                },
+                {
+                    ""name"": ""Cancel"",
+                    ""type"": ""Button"",
+                    ""id"": ""41be6d10-87fa-4cd9-ae2f-5b59f6dcf901"",
+                    ""expectedControlType"": """",
+                    ""processors"": """",
+                    ""interactions"": """",
+                    ""initialStateCheck"": false,
+                    ""priority"": 0
                 }
             ],
             ""bindings"": [
@@ -263,6 +273,17 @@ public partial class @PlayerControls: IInputActionCollection2, IDisposable
                     ""action"": ""Hook"",
                     ""isComposite"": false,
                     ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": """",
+                    ""id"": ""808e5b3a-62bc-445d-ad7f-839462754022"",
+                    ""path"": ""<Mouse>/rightButton"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": """",
+                    ""action"": ""Cancel"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": false
                 }
             ]
         },
@@ -370,6 +391,17 @@ public partial class @PlayerControls: IInputActionCollection2, IDisposable
                 },
                 {
                     ""name"": """",
+                    ""id"": ""68f7bca7-dc2b-49fb-b018-0f5e87356012"",
+                    ""path"": ""<Keyboard>/e"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": """",
+                    ""action"": ""Drop"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": """",
                     ""id"": ""8c8c6c1d-d54c-4346-8b61-905d413926d8"",
                     ""path"": ""<Keyboard>/space"",
                     ""interactions"": """",
@@ -392,6 +424,7 @@ public partial class @PlayerControls: IInputActionCollection2, IDisposable
         m_Standard_GrabDrop = m_Standard.FindAction("GrabDrop", throwIfNotFound: true);
         m_Standard_PushThrow = m_Standard.FindAction("PushThrow", throwIfNotFound: true);
         m_Standard_Hook = m_Standard.FindAction("Hook", throwIfNotFound: true);
+        m_Standard_Cancel = m_Standard.FindAction("Cancel", throwIfNotFound: true);
         // Rolling
         m_Rolling = asset.FindActionMap("Rolling", throwIfNotFound: true);
         m_Rolling_TankMove = m_Rolling.FindAction("TankMove", throwIfNotFound: true);
@@ -484,6 +517,7 @@ public partial class @PlayerControls: IInputActionCollection2, IDisposable
     private readonly InputAction m_Standard_GrabDrop;
     private readonly InputAction m_Standard_PushThrow;
     private readonly InputAction m_Standard_Hook;
+    private readonly InputAction m_Standard_Cancel;
     /// <summary>
     /// Provides access to input actions defined in input action map "Standard".
     /// </summary>
@@ -519,6 +553,10 @@ public partial class @PlayerControls: IInputActionCollection2, IDisposable
         /// Provides access to the underlying input action "Standard/Hook".
         /// </summary>
         public InputAction @Hook => m_Wrapper.m_Standard_Hook;
+        /// <summary>
+        /// Provides access to the underlying input action "Standard/Cancel".
+        /// </summary>
+        public InputAction @Cancel => m_Wrapper.m_Standard_Cancel;
         /// <summary>
         /// Provides access to the underlying input action map instance.
         /// </summary>
@@ -563,6 +601,9 @@ public partial class @PlayerControls: IInputActionCollection2, IDisposable
             @Hook.started += instance.OnHook;
             @Hook.performed += instance.OnHook;
             @Hook.canceled += instance.OnHook;
+            @Cancel.started += instance.OnCancel;
+            @Cancel.performed += instance.OnCancel;
+            @Cancel.canceled += instance.OnCancel;
         }
 
         /// <summary>
@@ -592,6 +633,9 @@ public partial class @PlayerControls: IInputActionCollection2, IDisposable
             @Hook.started -= instance.OnHook;
             @Hook.performed -= instance.OnHook;
             @Hook.canceled -= instance.OnHook;
+            @Cancel.started -= instance.OnCancel;
+            @Cancel.performed -= instance.OnCancel;
+            @Cancel.canceled -= instance.OnCancel;
         }
 
         /// <summary>
@@ -792,6 +836,13 @@ public partial class @PlayerControls: IInputActionCollection2, IDisposable
         /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
         /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
         void OnHook(InputAction.CallbackContext context);
+        /// <summary>
+        /// Method invoked when associated input action "Cancel" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
+        /// </summary>
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
+        void OnCancel(InputAction.CallbackContext context);
     }
     /// <summary>
     /// Interface to implement callback methods for all input action callbacks associated with input actions defined by "Rolling" which allows adding and removing callbacks.
