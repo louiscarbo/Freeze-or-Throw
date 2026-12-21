@@ -25,28 +25,46 @@ namespace FreezeOrThrow.UI
         [SerializeField] Button backButton;
         [SerializeField] MenuScreens menuScreens;
 
+        bool HasDisplayControls => fullscreenButton != null && windowedButton != null && windowModeSelector != null;
+
         void OnEnable()
         {
             musicSlider.SetValueWithoutNotify(Settings.MusicVolume);
             soundEffectsSlider.SetValueWithoutNotify(Settings.SoundEffectsVolume);
             ShowPercentage(musicValueText, musicSlider.value);
             ShowPercentage(soundEffectsValueText, soundEffectsSlider.value);
-            ShowWindowMode(Screen.fullScreen);
 
             musicSlider.onValueChanged.AddListener(ChangeMusicVolume);
             soundEffectsSlider.onValueChanged.AddListener(ChangeSoundEffectsVolume);
-            fullscreenButton.onClick.AddListener(ChooseFullscreen);
-            windowedButton.onClick.AddListener(ChooseWindowed);
-            backButton.onClick.AddListener(GoBack);
+
+            if (HasDisplayControls)
+            {
+                ShowWindowMode(Screen.fullScreen);
+                fullscreenButton.onClick.AddListener(ChooseFullscreen);
+                windowedButton.onClick.AddListener(ChooseWindowed);
+            }
+
+            if (backButton != null)
+            {
+                backButton.onClick.AddListener(GoBack);
+            }
         }
 
         void OnDisable()
         {
             musicSlider.onValueChanged.RemoveListener(ChangeMusicVolume);
             soundEffectsSlider.onValueChanged.RemoveListener(ChangeSoundEffectsVolume);
-            fullscreenButton.onClick.RemoveListener(ChooseFullscreen);
-            windowedButton.onClick.RemoveListener(ChooseWindowed);
-            backButton.onClick.RemoveListener(GoBack);
+            
+            if (HasDisplayControls)
+            {
+                fullscreenButton.onClick.RemoveListener(ChooseFullscreen);
+                windowedButton.onClick.RemoveListener(ChooseWindowed);
+            }
+
+            if (backButton != null)
+            {
+                backButton.onClick.RemoveListener(GoBack);
+            }
         }
 
         void ChangeMusicVolume(float volume)
@@ -75,7 +93,13 @@ namespace FreezeOrThrow.UI
 
         void GoBack()
         {
-            menuScreens.ShowHome();
+            if (menuScreens != null)
+            {
+                menuScreens.ShowHome();
+            } else
+            {
+                gameObject.SetActive(false);
+            }
         }
 
         void ShowPercentage(TMP_Text valueText, float volume)
@@ -85,6 +109,8 @@ namespace FreezeOrThrow.UI
 
         void ShowWindowMode(bool fullscreen)
         {
+            if (!HasDisplayControls) return;
+
             var chosenSegment = (RectTransform)(fullscreen ? fullscreenButton : windowedButton).transform;
             windowModeSelector.anchoredPosition = chosenSegment.anchoredPosition;
             ShowSegment(fullscreenLabel, fullscreenIcon, fullscreen);
@@ -93,9 +119,15 @@ namespace FreezeOrThrow.UI
 
         void ShowSegment(TMP_Text label, Image icon, bool selected)
         {
-            label.color = selected ? selectedColor : unselectedColor;
-            label.fontSharedMaterial = selected ? selectedLabelMaterial : unselectedLabelMaterial;
-            icon.color = selected ? selectedColor : unselectedColor;
+            if (label != null)
+            {
+                label.color = selected ? selectedColor : unselectedColor;
+                label.fontSharedMaterial = selected ? selectedLabelMaterial : unselectedLabelMaterial;
+            }
+
+            if (icon != null) {
+                icon.color = selected ? selectedColor : unselectedColor;
+            }
         }
     }
 }
