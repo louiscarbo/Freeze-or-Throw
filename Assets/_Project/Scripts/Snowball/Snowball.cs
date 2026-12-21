@@ -86,6 +86,9 @@ public class Snowball : NetworkBehaviour
     public float HoldDistancePadding => holdDistancePadding;
     public bool CanBeGrabbed => _holder == null && !_consumed && !_isThrown && !_isLaunched;
 
+    // Host only: raised when a player throws a fresh snowball (the tutorial listens to it).
+    public static event System.Action<PlayerMovement> OnThrown;
+
     private void Awake()
     {
         _rb = GetComponent<Rigidbody>();
@@ -194,6 +197,7 @@ public class Snowball : NetworkBehaviour
         _lastPosition = launchPos;
 
         PlayThrowSfxRpc();
+        OnThrown?.Invoke(player);
     }
 
     public void Launch(PlayerMovement player, Vector3 flatDirection, float launchSpeed)

@@ -2,6 +2,7 @@ using System;
 using Unity.Netcode;
 using UnityEngine;
 using FreezeOrThrow.Core;
+using FreezeOrThrow.UI;
 
 // Grappling hook: the player's scarf shoots out to grab things.
 // Hold the Hook button to aim with the reticle, release to fire. Only with empty hands, once per cooldown.
@@ -57,6 +58,8 @@ public class HookShot : NetworkBehaviour
     [SerializeField] float radiusPullSpeed = 6f;       // how quickly the scarf settles to a comfortable radius
     [SerializeField] float minOrbitRadius = 2.8f;
     [SerializeField] float releaseBoostMultiplier = 1.35f;
+    [SerializeField] float tutorialReleaseScale = 0.5f; // in the tutorial, letting go throws the player at this
+                                                       // fraction of the speed (half the speed: about a quarter as far)
     [SerializeField] float maxSwingTime = 4f;          // let go automatically after this long
     [SerializeField] LayerMask swingPassThroughLayers = (1 << 8) | (1 << 6); // Obstacle + GrapplePoint: no
                                                        // collisions while swinging (they launched the player into the air)
@@ -173,18 +176,22 @@ public class HookShot : NetworkBehaviour
     // When the scarf starts coming back: right after reaching its target, or when the player lets go of a pole.
     double ReturnStart(ShotState shot) => shot.OnPole ? shot.ReleaseTime : shot.FireTime + TravelTime(shot);
 
-    bool IsMatchLocked => _matchState != null && !_matchState.IsPlaying;
+        private bool IsMatchLocked => (_matchState != null && !_matchState.IsPlaying) || InGamePauseMenu.IsOpen;
 
     // The player swings while a pole shot has arrived and hasn't been let go yet. PlayerMovement yields to it.
     public bool IsSwinging => _swinging;
 
     public float Cooldown => cooldown;
 
+    // No cooldown in the tutorial: the player should be able to try again right away.
+    static bool InTutorial => FreezeOrThrow.Tutorial.TutorialSession.IsActive;
+
     // Seconds until the next shot; the full cooldown while hanging from a pole (it starts on letting go).
     public float CooldownRemaining
     {
         get
         {
+            if (InTutorial) return 0f;
             ShotState shot = _shot.Value;
             double cooldownStart = shot.OnPole ? shot.ReleaseTime : shot.FireTime;
             if (cooldownStart == NotReleased) return cooldown;
@@ -221,7 +228,9 @@ public class HookShot : NetworkBehaviour
         {
             _inputHandler.OnHookPressed += HandleHookPressed;
             _inputHandler.OnHookReleased += HandleHookReleased;
-            _cooldownDisplay = HookCooldownDisplay.Create(this, cooldownIcon);
+            // Only for the player at this keyboard (not the tutorial dummy, also owned by the host),
+            // and not in the tutorial, which has no cooldown.
+            if (IsLocalPlayer && !InTutorial) _cooldownDisplay = HookCooldownDisplay.Create(this, cooldownIcon);
             UpdateCooldownDisplayVisibility();
         }
         _reeledBall.OnValueChanged += OnReeledBallChanged;
@@ -454,6 +463,7 @@ public class HookShot : NetworkBehaviour
         Vector3 clockwiseTangent = new Vector3(radialOut.z, 0f, -radialOut.x);
         Vector3 launchDir = (clockwiseTangent * _orbitDirection).normalized;
         float launchSpeed = Mathf.Max(targetOrbitSpeed, _angularSpeed * _ropeLength) * releaseBoostMultiplier;
+        if (InTutorial) launchSpeed *= tutorialReleaseScale;   // the small island has nothing to stop the player
         _rb.linearVelocity = new Vector3(launchDir.x * launchSpeed, Mathf.Min(_rb.linearVelocity.y, 0f), launchDir.z * launchSpeed);
 
         LetGoRpc();

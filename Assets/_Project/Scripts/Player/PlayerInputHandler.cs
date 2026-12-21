@@ -53,12 +53,22 @@ public class PlayerInputHandler : MonoBehaviour
         controls.Rolling.ThrowForward.performed += _ => OnPushThrowPressed?.Invoke();
     }
 
+    // Switches the controls off for good: for a player nobody controls (the tutorial dummy).
+    public bool IsInputLocked { get; private set; }
+
+    public void LockInput()
+    {
+        IsInputLocked = true;
+        controls.Disable();
+    }
+
     public void SetState(PlayerState newState)
     {
         if (currentState == newState) return;
 
         currentState = newState;
         Debug.Log($"Player State changed to: {newState}");
+        if (IsInputLocked) return;
 
         if (newState == PlayerState.RollingSnowball)
         {
@@ -71,6 +81,9 @@ public class PlayerInputHandler : MonoBehaviour
         }
     }
 
-    private void OnEnable() => controls.Standard.Enable();   // start with standard controls
+    private void OnEnable()
+    {
+        if (!IsInputLocked) controls.Standard.Enable();   // start with standard controls
+    }
     private void OnDisable() => controls.Disable();
 }

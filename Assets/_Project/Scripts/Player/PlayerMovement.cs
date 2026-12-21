@@ -5,6 +5,8 @@ using Vector2 = UnityEngine.Vector2;
 using Vector3 = UnityEngine.Vector3;
 using FreezeOrThrow.Audio;
 using FreezeOrThrow.Core;
+using FreezeOrThrow.Visuals;
+using FreezeOrThrow.UI;
 
 
 [RequireComponent(typeof(Rigidbody), typeof(Collider), typeof(PlayerInputHandler))]
@@ -46,8 +48,14 @@ public class PlayerMovement : NetworkBehaviour
 
     [Header("Stun")]
     [SerializeField] private GameObject stunVisual; // Optional: translucent blue ice cube child on the Player prefab
+    [SerializeField] private float stunInvulnerabilityDuration = 2.0f;
+    [SerializeField] private float invulnerabilityBlinkInterval = 0.1f;
 
     private float _stunTimer;
+    private float _stunInvulnerableTimer;
+    private float _blinkTimer;
+    private bool _visualHidden;
+    private MeshRenderer[] _visualRenderers;
     private float _nextCreateTime;
     private float _nextPushTime;
     private Vector3 _knockbackVelocity;
@@ -84,11 +92,18 @@ public class PlayerMovement : NetworkBehaviour
         NetworkVariableWritePermission.Server
     );
 
-    private bool IsMatchLocked => _matchState != null && !_matchState.IsPlaying;
+    private readonly NetworkVariable<bool> _netIsStunInvulnerable = new NetworkVariable<bool>(
+        false,
+        NetworkVariableReadPermission.Everyone,
+        NetworkVariableWritePermission.Server
+    );
+
+    private bool IsMatchLocked => (_matchState != null && !_matchState.IsPlaying) || InGamePauseMenu.IsOpen;
     //public bool IsRollingSnowball => _heldSnowballRef.Value.TryGet(out _);
     public bool IsRollingSnowball => _netState.Value == PlayerState.RollingSnowball;
     public bool IsHoldingFreshSnowball => _netState.Value == PlayerState.HoldingFreshSnowball;
     public bool IsStunned => _netIsStunned.Value;
+    public bool IsStunInvulnerable => _netIsStunned.Value || _netIsStunInvulnerable.Value;
     public Snowball HeldSnowball =>
         _heldSnowballRef.Value.TryGet(out NetworkObject ballObj) && ballObj.TryGetComponent<Snowball>(out var ball) ? ball : null;
     private bool IsDrowning => TryGetComponent<PlayerDrowning>(out var drowning) && drowning.IsDrowning;
@@ -100,6 +115,11 @@ public class PlayerMovement : NetworkBehaviour
         _aimController = GetComponent<PlayerAimController>();
         _rb = GetComponent<Rigidbody>();
         _playerCollider = GetComponent<Collider>();
+
+        var visualAnim = GetComponentInChildren<PlayerVisualAnimator>(true);
+        _visualRenderers = visualAnim != null
+            ? visualAnim.GetComponentsInChildren<MeshRenderer>(true)
+            : GetComponentsInChildren<MeshRenderer>(true);
     }
 
     public override void OnNetworkSpawn()
@@ -132,6 +152,7 @@ public class PlayerMovement : NetworkBehaviour
         _heldSnowballRef.OnValueChanged += OnHeldSnowballChanged;
         _netState.OnValueChanged += OnStateChanged;
         _netIsStunned.OnValueChanged += OnStunChanged;
+        _netIsStunInvulnerable.OnValueChanged += OnStunInvChanged;
 
         if (stunVisual != null) stunVisual.SetActive(_netIsStunned.Value);
 
@@ -144,6 +165,8 @@ public class PlayerMovement : NetworkBehaviour
         _heldSnowballRef.OnValueChanged -= OnHeldSnowballChanged;
         _netState.OnValueChanged -= OnStateChanged;
         _netIsStunned.OnValueChanged -= OnStunChanged;
+        _netIsStunInvulnerable.OnValueChanged -= OnStunInvChanged;
+        SetVisualHidden(false);
 
         if (IsOwner)
         {
@@ -165,13 +188,44 @@ public class PlayerMovement : NetworkBehaviour
     
     private void Update()
     {
-        if (!IsServer || !_netIsStunned.Value) return;
-
-        _stunTimer -= Time.deltaTime;
-        if (_stunTimer <= 0f)
+        // stun check and timer
+        if (IsServer)
         {
-            _stunTimer = 0f;
-            _netIsStunned.Value = false;
+            if(_netIsStunned.Value)
+            {
+                _stunTimer -= Time.deltaTime;
+                if (_stunTimer <= 0f)
+                {
+                    _stunTimer = 0f;
+                    _netIsStunned.Value = false;
+
+                    if (stunInvulnerabilityDuration > 0f)
+                    {
+                        _stunInvulnerableTimer = stunInvulnerabilityDuration;
+                        _netIsStunInvulnerable.Value = true;
+                    }
+                }
+            } else if (_netIsStunInvulnerable.Value)
+            {
+                _stunInvulnerableTimer -= Time.deltaTime;
+                if (_stunInvulnerableTimer <= 0f)
+                {
+                    _stunInvulnerableTimer = 0f;
+                    _netIsStunInvulnerable.Value = false;
+                }
+            }
+        }
+
+        // stun visual
+        if (_netIsStunInvulnerable.Value)
+        {
+            _blinkTimer += Time.deltaTime;
+            float interval = Mathf.Max(0.02f, invulnerabilityBlinkInterval);
+            bool hide = Mathf.FloorToInt(_blinkTimer / interval) % 2 == 1;
+            SetVisualHidden(hide);
+        } else if (_visualHidden)
+        {
+            SetVisualHidden(false);
         }
     }
 
@@ -465,7 +519,7 @@ public class PlayerMovement : NetworkBehaviour
         }
     }
 
-    // --- EVENT FUNCTIONS ---
+    // --- CALLBACK FUNCTIONS ---
     private void OnHeldSnowballChanged(NetworkObjectReference prev, NetworkObjectReference curr)
     {
         // re enable collision with old snowball, ignore collision with newly held snowball
@@ -503,6 +557,12 @@ public class PlayerMovement : NetworkBehaviour
         }
     }
 
+    private void OnStunInvChanged(bool previous, bool current)
+    {
+        _blinkTimer = 0f;
+        if (!current) SetVisualHidden(false);
+    }
+
     // --- PUBLIC FUNCTIONS ---
     // to be called usually by server systems (freeze penalty, ring-out, steal power-up, etc)
     public void ForceReleaseSnowballOnServer()
@@ -538,6 +598,7 @@ public class PlayerMovement : NetworkBehaviour
     public void ApplyStunOnServer(float duration)
     {
         if (!IsServer || duration <= 0f) return;
+        if (_netIsStunned.Value || _netIsStunInvulnerable.Value) return;
 
         ForceReleaseSnowballOnServer();
         _stunTimer = Mathf.Max(_stunTimer, duration);
@@ -655,5 +716,16 @@ public class PlayerMovement : NetworkBehaviour
         }
 
         return closest;
+    }
+
+    private void SetVisualHidden(bool hidden)
+    {
+        if (_visualHidden == hidden || _visualRenderers == null) return;
+        _visualHidden = hidden;
+
+        foreach (var r in _visualRenderers)
+        {
+            if (r != null) r.forceRenderingOff = hidden;
+        }
     }
 }
