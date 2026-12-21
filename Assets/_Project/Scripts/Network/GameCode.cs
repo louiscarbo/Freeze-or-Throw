@@ -15,8 +15,23 @@ namespace FreezeOrThrow.Networking
         const int LowerOctetCount = 3;
         const int AddressBitCount = LowerOctetCount * 8;
 
+        // Words in the name or description of virtual network adapters, which have private addresses too
+        // but don't lead to the other players (WSL, Hyper-V, VirtualBox, VMware, Docker...).
+        static readonly string[] VirtualAdapterWords = { "wsl", "vethernet", "hyper-v", "virtual", "vmware", "vbox", "docker" };
+
+        // The address other players on the same network can reach this computer at.
         public static string LocalAddress()
         {
+            // The adapter Windows would use to reach the outside: always the real Wi-Fi or Ethernet one.
+            string routedAddress = DefaultRouteAddress();
+            if (routedAddress != null)
+            {
+                return routedAddress;
+            }
+
+            // No way out (a local network without a router): pick the most likely real adapter.
+            string bestAddress = null;
+            int bestScore = int.MinValue;
             string publicFallback = null;
             foreach (NetworkInterface networkInterface in NetworkInterface.GetAllNetworkInterfaces())
             {
@@ -26,7 +41,9 @@ namespace FreezeOrThrow.Networking
                     continue;
                 }
 
-                foreach (UnicastIPAddressInformation addressInformation in networkInterface.GetIPProperties().UnicastAddresses)
+                IPInterfaceProperties properties = networkInterface.GetIPProperties();
+                int score = AdapterScore(networkInterface, properties);
+                foreach (UnicastIPAddressInformation addressInformation in properties.UnicastAddresses)
                 {
                     IPAddress address = addressInformation.Address;
                     if (address.AddressFamily != AddressFamily.InterNetwork)
@@ -37,17 +54,76 @@ namespace FreezeOrThrow.Networking
                     byte[] octets = address.GetAddressBytes();
                     if (IsPrivate(octets))
                     {
-                        return address.ToString();
+                        if (score > bestScore)
+                        {
+                            bestScore = score;
+                            bestAddress = address.ToString();
+                        }
                     }
-
-                    if (publicFallback == null && !IsLinkLocal(octets))
+                    else if (publicFallback == null && !IsLinkLocal(octets))
                     {
                         publicFallback = address.ToString();
                     }
                 }
             }
 
-            return publicFallback ?? FallbackAddress;
+            return bestAddress ?? publicFallback ?? FallbackAddress;
+        }
+
+        // The local address of the route to the internet. A UDP "connect" sends nothing: it only asks the
+        // system which adapter it would use. Null without a route, or if that address isn't a private one.
+        static string DefaultRouteAddress()
+        {
+            try
+            {
+                using (var socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp))
+                {
+                    socket.Connect(new IPEndPoint(IPAddress.Parse("8.8.8.8"), 53));
+                    if (socket.LocalEndPoint is IPEndPoint localEndPoint && IsPrivate(localEndPoint.Address.GetAddressBytes()))
+                    {
+                        return localEndPoint.Address.ToString();
+                    }
+                }
+            }
+            catch (SocketException)
+            {
+                // No network route: fall back to looking at the adapters.
+            }
+
+            return null;
+        }
+
+        // Higher for adapters that look like the real network: a gateway, Wi-Fi or Ethernet, not virtual.
+        static int AdapterScore(NetworkInterface networkInterface, IPInterfaceProperties properties)
+        {
+            int score = 0;
+
+            string label = (networkInterface.Name + " " + networkInterface.Description).ToLowerInvariant();
+            foreach (string word in VirtualAdapterWords)
+            {
+                if (label.Contains(word))
+                {
+                    score -= 100;
+                    break;
+                }
+            }
+
+            foreach (GatewayIPAddressInformation gateway in properties.GatewayAddresses)
+            {
+                if (gateway.Address.AddressFamily == AddressFamily.InterNetwork && !gateway.Address.Equals(IPAddress.Any))
+                {
+                    score += 50;
+                    break;
+                }
+            }
+
+            if (networkInterface.NetworkInterfaceType == NetworkInterfaceType.Wireless80211
+                || networkInterface.NetworkInterfaceType == NetworkInterfaceType.Ethernet)
+            {
+                score += 10;
+            }
+
+            return score;
         }
 
         public static string Encode(string hostAddress)
