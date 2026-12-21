@@ -33,6 +33,7 @@ namespace FreezeOrThrow.Networking
 
         public static void Leave()
         {
+            FreezeOrThrow.Tutorial.TutorialSession.End();
             NetworkManager networkManager = NetworkManager.Singleton;
             networkManager.Shutdown();
             Object.DestroyImmediate(networkManager.gameObject);
