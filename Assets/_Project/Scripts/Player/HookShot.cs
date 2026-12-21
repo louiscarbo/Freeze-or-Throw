@@ -2,6 +2,7 @@ using System;
 using Unity.Netcode;
 using UnityEngine;
 using FreezeOrThrow.Core;
+using FreezeOrThrow.UI;
 
 // Grappling hook: the player's scarf shoots out to grab things.
 // Hold the Hook button to aim with the reticle, release to fire. Only with empty hands, once per cooldown.
@@ -173,7 +174,7 @@ public class HookShot : NetworkBehaviour
     // When the scarf starts coming back: right after reaching its target, or when the player lets go of a pole.
     double ReturnStart(ShotState shot) => shot.OnPole ? shot.ReleaseTime : shot.FireTime + TravelTime(shot);
 
-    bool IsMatchLocked => _matchState != null && !_matchState.IsPlaying;
+        private bool IsMatchLocked => (_matchState != null && !_matchState.IsPlaying) || InGamePauseMenu.IsOpen;
 
     // The player swings while a pole shot has arrived and hasn't been let go yet. PlayerMovement yields to it.
     public bool IsSwinging => _swinging;

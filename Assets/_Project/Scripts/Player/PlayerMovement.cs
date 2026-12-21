@@ -6,7 +6,7 @@ using Vector3 = UnityEngine.Vector3;
 using FreezeOrThrow.Audio;
 using FreezeOrThrow.Core;
 using FreezeOrThrow.Visuals;
-using Unity.VisualScripting;
+using FreezeOrThrow.UI;
 
 
 [RequireComponent(typeof(Rigidbody), typeof(Collider), typeof(PlayerInputHandler))]
@@ -98,7 +98,7 @@ public class PlayerMovement : NetworkBehaviour
         NetworkVariableWritePermission.Server
     );
 
-    private bool IsMatchLocked => _matchState != null && !_matchState.IsPlaying;
+    private bool IsMatchLocked => (_matchState != null && !_matchState.IsPlaying) || InGamePauseMenu.IsOpen;
     //public bool IsRollingSnowball => _heldSnowballRef.Value.TryGet(out _);
     public bool IsRollingSnowball => _netState.Value == PlayerState.RollingSnowball;
     public bool IsHoldingFreshSnowball => _netState.Value == PlayerState.HoldingFreshSnowball;
