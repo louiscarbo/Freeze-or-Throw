@@ -7,6 +7,7 @@ namespace FreezeOrThrow.Core
     public class MatchState : NetworkBehaviour
     {
         public const int PlayerCount = PlayerList.MaxPlayers;
+        const double TutorialMatchSeconds = 1e7;   // about four months: the tutorial match never runs out
 
         [SerializeField] double countdownSeconds = 4;
         [SerializeField] double matchDurationSeconds = 420;
@@ -23,8 +24,11 @@ namespace FreezeOrThrow.Core
             if (IsServer)
             {
                 SnowmanBuilder.OnSnowmanBuilt += HandleSnowmanBuilt;
-                startServerTime.Value = NetworkManager.ServerTime.Time + countdownSeconds;
-                endServerTime.Value = startServerTime.Value + matchDurationSeconds;
+
+                // The tutorial starts right away and never ends (the player leaves from its own screens).
+                bool tutorial = FreezeOrThrow.Tutorial.TutorialSession.IsActive;
+                startServerTime.Value = NetworkManager.ServerTime.Time + (tutorial ? 0 : countdownSeconds);
+                endServerTime.Value = startServerTime.Value + (tutorial ? TutorialMatchSeconds : matchDurationSeconds);
                 for (int playerSlot = 0; playerSlot < PlayerCount; playerSlot++)
                 {
                     scores.Add(0);

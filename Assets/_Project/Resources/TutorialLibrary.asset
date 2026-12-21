@@ -1,0 +1,44 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e9dbb2d4b9382e74b9ce4a778e750021, type: 3}
+  m_Name: TutorialLibrary
+  m_EditorClassIdentifier: Assembly-CSharp::FreezeOrThrow.Tutorial.TutorialLibrary
+  titleFont: {fileID: 11400000, guid: 71fa64d6277ad4a389fb956081326a5d, type: 2}
+  bodyFont: {fileID: 11400000, guid: 51bf3d30166b449d7a6b714804b0682a, type: 2}
+  panelSprite: {fileID: 21300000, guid: 9adafb6109ca4447a8b2814ada959087, type: 3}
+  panelArtPadding: {x: 80, y: 56}
+  panelArtDrop: 12
+  greenButton:
+    normal: {fileID: 21300000, guid: a536224d41b9d4e3c946d7f928906798, type: 3}
+    hover: {fileID: 21300000, guid: 332eeb1d9b74c459e8f7a21a5e2d4183, type: 3}
+    pressed: {fileID: 21300000, guid: bfb8204a176504b52993a2927a2475b6, type: 3}
+    labelMaterial: {fileID: 2100000, guid: ca004b8aa8e78474aa08f4dee892ce06, type: 2}
+    artPadding: {x: 68, y: 76}
+    artDrop: 16
+  redButton:
+    normal: {fileID: 21300000, guid: d745d2715b65a4f85adc776dfdcd3ef6, type: 3}
+    hover: {fileID: 21300000, guid: 15ebe83d5373944b884ca9f4b20b7dff, type: 3}
+    pressed: {fileID: 21300000, guid: 880c607aa77a54c73819f1cd9f49dbc4, type: 3}
+    labelMaterial: {fileID: 2100000, guid: 2a9b1f33be656486fb552a99626191fa, type: 2}
+    artPadding: {x: 68, y: 76}
+    artDrop: 16
+  woodButton:
+    normal: {fileID: 21300000, guid: 4c482aacda3144767bd8ca27de2aafa4, type: 3}
+    hover: {fileID: 21300000, guid: 3e602abe656b1483c99b9b3a19010ed0, type: 3}
+    pressed: {fileID: 21300000, guid: 3eaa56a0c1255408aa61cf532744c33d, type: 3}
+    labelMaterial: {fileID: 2100000, guid: 6f49d29d675d54ad6a3615bdb3cb1d7e, type: 2}
+    artPadding: {x: 48, y: 56}
+    artDrop: 12
+  exitIcon: {fileID: 21300000, guid: 0ba24813f5b9d4543b65cc3d3e8b260d, type: 3}
+  backIcon: {fileID: 21300000, guid: 0ae9fe5235eef4b6cab565b94558f4d2, type: 3}
+  polePrefab: {fileID: 5960411728712978469, guid: 51fda307cf4d94dd8a837e41fec11eea, type: 3}
+  dummyPrefab: {fileID: 5220376833744863068, guid: 30580600df57af445a591fcdbd45e05a, type: 3}
